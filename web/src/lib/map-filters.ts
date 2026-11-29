@@ -16,7 +16,7 @@ export function applyFilters(map: Map, road: string, operator: string, state = '
     conditions.push(['any',
       ['>', ['number', ['get', 'vacant_spaces'], 0], 0],
       ['all',
-        ['==', ['typeof', ['get', 'vacant_spaces']], 'null'],
+        ['==', ['get', 'vacant_spaces'], ['literal', null]],
         ['==', ['get', 'site_status'], 'spacesAvailable'],
       ],
     ])
