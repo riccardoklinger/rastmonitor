@@ -705,6 +705,41 @@ test('availability layer and camera agree on reported positive spaces and combin
   assert.equal(mapFilters.zoomToFilteredSites(map, { type: 'FeatureCollection', features }, '', 'Autobahn', 'Hessen', true).properties, features[0].properties)
 })
 
+test('availability falls back to spacesAvailable only when the count is missing', () => {
+  const { featureFilter } = require('@maplibre/maplibre-gl-style-spec')
+  const cases = [
+    [{ vacant_spaces: null, site_status: 'spacesAvailable' }, true],
+    [{ site_status: 'spacesAvailable' }, true],
+    [{ vacant_spaces: 0, site_status: 'spacesAvailable' }, false],
+    [{ vacant_spaces: 2, site_status: 'full' }, true],
+    [{ vacant_spaces: null, site_status: 'almostFull' }, false],
+    [{ vacant_spaces: null, site_status: 'unknown' }, false],
+    [{ vacant_spaces: null }, false],
+    [{ vacant_spaces: '2', site_status: 'spacesAvailable' }, false],
+  ]
+  const calls = []
+  const map = {
+    getLayer: () => true,
+    setFilter: (layer, filter) => calls.push([layer, filter]),
+    setLayoutProperty() {},
+    flyTo() {},
+    fitBounds() {},
+  }
+  mapFilters.applyFilters(map, 'A2', '', '', true)
+  const matches = featureFilter(calls.find(([layer]) => layer === 'parking-circles')[1]).filter
+  const dimmed = featureFilter(calls.find(([layer]) => layer === 'parking-circles-dim')[1]).filter
+  for (const [properties, expected] of cases) {
+    const feature = site(10, 52)
+    Object.assign(feature.properties, properties)
+    const evaluated = { type: 'Point', properties: feature.properties }
+    assert.equal(matches({ zoom: 6 }, evaluated), expected, JSON.stringify(properties))
+    assert.equal(dimmed({ zoom: 6 }, evaluated), !expected, JSON.stringify(properties))
+    const result = mapFilters.zoomToFilteredSites(map, { type: 'FeatureCollection', features: [feature] }, 'A2', '', '', true)
+    assert.equal(Boolean(result), expected, JSON.stringify(properties))
+    assert.equal(mapFilters.zoomToFilteredSites(map, { type: 'FeatureCollection', features: [feature] }, 'A4', '', '', true), undefined)
+  }
+})
+
 test('availability URL combines with location filters, preserves unrelated parameters, and yields to highlight', () => {
   const url = new URL('https://example.test/?Highlight=site&other=keep#map')
   filters.updateAvailableFilterUrl(url, true)

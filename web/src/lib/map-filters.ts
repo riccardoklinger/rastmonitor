@@ -13,7 +13,13 @@ export function applyFilters(map: Map, road: string, operator: string, state = '
     conditions.push(['!=', ['index-of', operator.trim().toLowerCase(), ['downcase', ['coalesce', ['get', 'operator_name'], '']]], -1])
   }
   if (available) {
-    conditions.push(['>', ['number', ['get', 'vacant_spaces'], 0], 0])
+    conditions.push(['any',
+      ['>', ['number', ['get', 'vacant_spaces'], 0], 0],
+      ['all',
+        ['==', ['typeof', ['get', 'vacant_spaces']], 'null'],
+        ['==', ['get', 'site_status'], 'spacesAvailable'],
+      ],
+    ])
   }
   if (!conditions.length) {
     map.setFilter('parking-circles', null)
@@ -43,8 +49,13 @@ export function zoomToFilteredSites(map: Map, data: GeoJSON.GeoJSON, road: strin
     if (normalizedState && (properties?.state_name ?? '').toLowerCase() !== normalizedState) continue
     if (normalizedRoad && (properties?.road_identifier ?? '').toUpperCase() !== normalizedRoad) continue
     if (normalizedOperator && !(properties?.operator_name ?? '').toLowerCase().includes(normalizedOperator)) continue
-    if (available && (typeof properties?.vacant_spaces !== 'number' ||
-        !Number.isFinite(properties.vacant_spaces) || properties.vacant_spaces <= 0)) continue
+    if (available) {
+      const vacant = properties?.vacant_spaces
+      const isAvailable = typeof vacant === 'number'
+        ? Number.isFinite(vacant) && vacant > 0
+        : vacant == null && properties?.site_status === 'spacesAvailable'
+      if (!isAvailable) continue
+    }
     const [lng, lat] = feature.geometry.coordinates
     points.push([lng, lat])
     singleMatch = { ...feature, geometry: feature.geometry }
