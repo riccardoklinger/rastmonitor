@@ -32,6 +32,41 @@ const parkingStar = loadTypescript('lib/parking-star.ts', {
 
 const mapDirections = loadTypescript('lib/map-directions.ts')
 
+test('72-hour chart distinguishes readings with the same displayed time', () => {
+  const raw = [
+    { fetched_at: '2026-06-01T07:30:00Z', occupancy_pct: 20 },
+    { fetched_at: '2026-06-02T07:30:00Z', occupancy_pct: 55 },
+    { fetched_at: '2026-06-03T07:30:00Z', occupancy_pct: 90 },
+  ]
+  let stateIndex = 0
+  const Panel = loadTypescript('components/SitePanel.tsx', {
+    react: { useState: () => [[raw, [], false][stateIndex++], () => {}], useEffect: () => {} },
+    'react/jsx-runtime': require('react/jsx-runtime'),
+    'next-intl': { useLocale: () => 'de-DE', useTranslations: () => key => key },
+    '@/lib/opening-status': { getOpeningStatusMessageKey: () => null },
+    recharts: Object.fromEntries(['LineChart', 'Line', 'XAxis', 'YAxis', 'Tooltip', 'ResponsiveContainer', 'Area', 'AreaChart', 'ReferenceLine'].map(name => [name, name])),
+  }).default
+  const tree = Panel({ site: { datex_id: 'test', name: 'Test' }, onClose() {} })
+  const find = (node, type) => {
+    if (!node || typeof node !== 'object') return undefined
+    if (node.type === type) return node
+    for (const child of [node.props?.children].flat(Infinity)) {
+      const match = find(child, type)
+      if (match) return match
+    }
+  }
+  const chart = find(tree, 'AreaChart')
+  const axis = find(chart, 'XAxis')
+  const tooltip = find(chart, 'Tooltip').props.content
+  const data = chart.props.data
+  assert.deepEqual(Array.from(data, row => row.t), [0, 1, 2])
+  assert.equal(axis.props.tickFormatter(data[0].t), axis.props.tickFormatter(data[1].t))
+  assert.equal(axis.props.tickFormatter(data[1].t), axis.props.tickFormatter(data[2].t))
+  const tip = tooltip.type({ active: true, payload: [{ payload: data[1] }] })
+  assert.equal(tip.props.children[0].props.children, data[1].label)
+  assert.equal(tip.props.children[1].props.children, '55 %')
+})
+
 test('external directions use the reachability origin and clicked site in latitude-longitude order', () => {
   const origin = [13.405, 52.52]
   const destination = [13.065672, 52.703848]

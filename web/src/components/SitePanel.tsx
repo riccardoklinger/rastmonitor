@@ -17,10 +17,10 @@ import {
 import type { SiteProperties } from './Map'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-function RawTooltip({ active, payload, label }: any) {
+function RawTooltip({ active, payload }: any) {
   const locale = useLocale()
   if (!active || !payload?.length) return null
-  const { occ } = payload[0].payload
+  const { label, occ } = payload[0].payload
   return (
     <div className="bg-white border border-gray-200 rounded shadow-sm px-2 py-1 text-xs">
       <p className="font-medium text-gray-700">{label}</p>
@@ -106,8 +106,9 @@ export default function SitePanel({ site, onClose }: Props) {
       .then(setDaily)
   }, [site.datex_id])
 
-  const rawData = raw.map((r) => ({
-    t: fmt(r.fetched_at, locale),
+  const rawData = raw.map((r, index) => ({
+    t: index,
+    label: fmt(r.fetched_at, locale),
     occ: r.occupancy_pct !== null ? Number(r.occupancy_pct) : null,
   }))
 
@@ -219,7 +220,7 @@ export default function SitePanel({ site, onClose }: Props) {
                         <stop offset="95%" stopColor="#3b82f6" stopOpacity={0} />
                       </linearGradient>
                     </defs>
-                    <XAxis dataKey="t" tick={{ fontSize: 9 }} interval="preserveStartEnd" />
+                    <XAxis dataKey="t" tickFormatter={(value: number) => rawData[value].label} tick={{ fontSize: 9 }} interval="preserveStartEnd" />
                     <YAxis domain={[0, 'auto']} tick={{ fontSize: 9 }} />
                     <Tooltip content={<RawTooltip />} />
                     <ReferenceLine y={100} stroke="#ef4444" strokeDasharray="3 3" />
