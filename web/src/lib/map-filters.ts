@@ -1,6 +1,6 @@
 import type { ExpressionSpecification, Map } from 'maplibre-gl'
 
-export function applyFilters(map: Map, road: string, operator: string, state = '') {
+export function applyFilters(map: Map, road: string, operator: string, state = '', available = false) {
   if (!map.getLayer('parking-circles')) return
   const conditions: ExpressionSpecification[] = []
   if (state.trim()) {
@@ -11,6 +11,9 @@ export function applyFilters(map: Map, road: string, operator: string, state = '
   }
   if (operator.trim()) {
     conditions.push(['!=', ['index-of', operator.trim().toLowerCase(), ['downcase', ['coalesce', ['get', 'operator_name'], '']]], -1])
+  }
+  if (available) {
+    conditions.push(['>', ['number', ['get', 'vacant_spaces'], 0], 0])
   }
   if (!conditions.length) {
     map.setFilter('parking-circles', null)
@@ -26,11 +29,11 @@ export function applyFilters(map: Map, road: string, operator: string, state = '
   map.setFilter('parking-circles', match)
 }
 
-export function zoomToFilteredSites(map: Map, data: GeoJSON.GeoJSON, road: string, operator: string, state = '') {
+export function zoomToFilteredSites(map: Map, data: GeoJSON.GeoJSON, road: string, operator: string, state = '', available = false) {
   const normalizedRoad = road.trim().toUpperCase()
   const normalizedOperator = operator.trim().toLowerCase()
   const normalizedState = state.trim().toLowerCase()
-  if ((!normalizedRoad && !normalizedOperator && !normalizedState) || data.type !== 'FeatureCollection') return
+  if ((!normalizedRoad && !normalizedOperator && !normalizedState && !available) || data.type !== 'FeatureCollection') return
 
   const points: [number, number][] = []
   let singleMatch: GeoJSON.Feature<GeoJSON.Point> | undefined
@@ -40,6 +43,8 @@ export function zoomToFilteredSites(map: Map, data: GeoJSON.GeoJSON, road: strin
     if (normalizedState && (properties?.state_name ?? '').toLowerCase() !== normalizedState) continue
     if (normalizedRoad && (properties?.road_identifier ?? '').toUpperCase() !== normalizedRoad) continue
     if (normalizedOperator && !(properties?.operator_name ?? '').toLowerCase().includes(normalizedOperator)) continue
+    if (available && (typeof properties?.vacant_spaces !== 'number' ||
+        !Number.isFinite(properties.vacant_spaces) || properties.vacant_spaces <= 0)) continue
     const [lng, lat] = feature.geometry.coordinates
     points.push([lng, lat])
     singleMatch = { ...feature, geometry: feature.geometry }

@@ -671,6 +671,63 @@ test('combined map layer filters dim precisely the complement of active sites', 
   assert.equal(calls.at(-1)[1], null)
 })
 
+test('availability layer and camera agree on reported positive spaces and combined filters', () => {
+  const { featureFilter } = require('@maplibre/maplibre-gl-style-spec')
+  const calls = []
+  const map = {
+    getLayer: () => true,
+    setFilter: (layer, filter) => calls.push([layer, filter]),
+    setLayoutProperty() {},
+    flyTo: options => calls.push(['flyTo', options]),
+    fitBounds: (bounds, options) => calls.push(['fitBounds', bounds, options]),
+  }
+  mapFilters.applyFilters(map, 'A2', '', '', true)
+  const matches = featureFilter(calls.find(([layer]) => layer === 'parking-circles')[1]).filter
+  const dimmed = featureFilter(calls.find(([layer]) => layer === 'parking-circles-dim')[1]).filter
+  const features = [3, 0, null, undefined, '5', -1].map((vacant, index) => {
+    const feature = site(6 + index, 50)
+    if (vacant !== undefined) feature.properties.vacant_spaces = vacant
+    return feature
+  })
+  const wrongRoad = site(14, 50, 'A4')
+  wrongRoad.properties.vacant_spaces = 2
+  features.push(wrongRoad)
+  for (const [index, feature] of features.entries()) {
+    const evaluated = { type: 'Point', properties: feature.properties }
+    assert.equal(matches({ zoom: 6 }, evaluated), index === 0)
+    assert.equal(dimmed({ zoom: 6 }, evaluated), index !== 0)
+  }
+  const result = mapFilters.zoomToFilteredSites(map, { type: 'FeatureCollection', features }, 'A2', '', '', true)
+  assert.equal(result.properties, features[0].properties)
+  assert.equal(calls.at(-1)[0], 'flyTo')
+  assert.equal(mapFilters.zoomToFilteredSites(map, { type: 'FeatureCollection', features }, 'A5', '', '', true), undefined)
+  features[0].properties.state_name = 'Hessen'
+  assert.equal(mapFilters.zoomToFilteredSites(map, { type: 'FeatureCollection', features }, '', 'Autobahn', 'Hessen', true).properties, features[0].properties)
+})
+
+test('availability URL combines with location filters, preserves unrelated parameters, and yields to highlight', () => {
+  const url = new URL('https://example.test/?Highlight=site&other=keep#map')
+  filters.updateAvailableFilterUrl(url, true)
+  assert.equal(filters.readAvailableFilter(url.searchParams), true)
+  assert.equal(url.searchParams.has('Highlight'), false)
+  filters.updateFilterUrl(url, 'road', 'A2')
+  filters.updateFilterUrl(url, 'state', 'Hessen')
+  assert.equal(url.searchParams.get('available'), '1')
+  assert.equal(url.searchParams.get('state'), 'Hessen')
+  assert.equal(url.searchParams.has('road'), false)
+  filters.updateAvailableFilterUrl(url, false)
+  assert.equal(filters.readAvailableFilter(url.searchParams), false)
+  assert.equal(url.searchParams.get('state'), 'Hessen')
+  filters.updateAvailableFilterUrl(url, true)
+  filters.updateHighlightedSiteUrl(url, 'site')
+  assert.equal(url.searchParams.has('available'), false)
+  assert.equal(url.searchParams.has('state'), false)
+  assert.equal(url.searchParams.get('highlight'), 'site')
+  assert.equal(url.searchParams.get('other'), 'keep')
+  assert.equal(url.hash, '#map')
+  assert.equal(filters.readAvailableFilter(new URLSearchParams('available=true')), false)
+})
+
 test('reads and normalizes combined, encoded and empty URL filters', () => {
   const result = filters.readUrlFilters(new URLSearchParams('operator=Die+Autobahn+GmbH&road=+a+2+'))
   assert.equal(result.operator, 'Die Autobahn GmbH')

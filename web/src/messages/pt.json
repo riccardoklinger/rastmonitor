@@ -25,6 +25,8 @@
     "modeHistory": "⏱ 72 h",
     "modeDaily": "📅 90 dias",
     "search": "Pesquisar parque",
+    "availableFilter": "Lugares livres agora",
+    "availableLiveOnly": "Disponível apenas na vista em tempo real",
     "filterOpen": "Abrir filtros",
     "activeFilter": "Filtro ativo: {filter}",
     "roadFilter": "Filtrar por autoestrada",

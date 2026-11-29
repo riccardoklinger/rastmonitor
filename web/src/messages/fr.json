@@ -25,6 +25,8 @@
     "modeHistory": "⏱ 72 h",
     "modeDaily": "📅 90 jours",
     "search": "Rechercher un parking",
+    "availableFilter": "Places libres actuellement",
+    "availableLiveOnly": "Disponible uniquement en vue en direct",
     "filterOpen": "Ouvrir les filtres",
     "activeFilter": "Filtre actif : {filter}",
     "roadFilter": "Filtrer par autoroute",

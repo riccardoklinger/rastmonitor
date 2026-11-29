@@ -25,6 +25,8 @@
     "modeHistory": "⏱ 72 h",
     "modeDaily": "📅 90 de zile",
     "search": "Caută o parcare",
+    "availableFilter": "Locuri libere acum",
+    "availableLiveOnly": "Disponibil doar în vizualizarea în timp real",
     "filterOpen": "Deschide filtrele",
     "activeFilter": "Filtru activ: {filter}",
     "roadFilter": "Filtrează după autostradă",

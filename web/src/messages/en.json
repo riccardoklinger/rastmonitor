@@ -25,6 +25,8 @@
     "modeHistory": "⏱ 72h",
     "modeDaily": "📅 90 days",
     "search": "Search parking",
+    "availableFilter": "Available now",
+    "availableLiveOnly": "Available only in live view",
     "filterOpen": "Open filters",
     "activeFilter": "Active filter: {filter}",
     "roadFilter": "Filter by motorway",

@@ -37,6 +37,11 @@ body {
   background-color: #f2f2f2;
 }
 
+.map-toolbar-button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 details[open] > .map-toolbar-button,
 .map-toolbar-button[data-active='true'] {
   background-color: #eff6ff;

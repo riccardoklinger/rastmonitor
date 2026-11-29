@@ -76,6 +76,7 @@ interface MapProps {
   operatorFilter?: string
   roadFilter?: string
   stateFilter?: string
+  availableFilter?: boolean
 }
 
 // Override with /api/map-style to use the self-hosted Martin tile server.
@@ -327,7 +328,7 @@ function showReachabilityPopup(
 }
 
 const Map = forwardRef<MapHandle, MapProps>(function Map(
-  { onSiteSelect, onSiteClick, dataUrl = '/api/sites', metricLabel: metricLabelProp, highlightSiteId = '', operatorFilter = '', roadFilter = '', stateFilter = '' },
+  { onSiteSelect, onSiteClick, dataUrl = '/api/sites', metricLabel: metricLabelProp, highlightSiteId = '', operatorFilter = '', roadFilter = '', stateFilter = '', availableFilter = false },
   ref
 ) {
   const locale = useLocale()
@@ -355,6 +356,7 @@ const Map = forwardRef<MapHandle, MapProps>(function Map(
   const roadFilterRef   = useRef(roadFilter)
   const stateFilterRef = useRef(stateFilter)
   const operatorFilterRef = useRef(operatorFilter)
+  const availableFilterRef = useRef(availableFilter)
   const highlightSiteIdRef = useRef(highlightSiteId)
   const filterRevisionRef = useRef(0)
   const pendingFilterZoomRef = useRef(true)
@@ -596,7 +598,7 @@ const Map = forwardRef<MapHandle, MapProps>(function Map(
         }
         return
       }
-      const singleMatch = zoomToFilteredSites(map, data, roadFilterRef.current, operatorFilterRef.current, stateFilterRef.current)
+      const singleMatch = zoomToFilteredSites(map, data, roadFilterRef.current, operatorFilterRef.current, stateFilterRef.current, availableFilterRef.current)
       if (singleMatch) {
         const [lng, lat] = singleMatch.geometry.coordinates
         const site = singleMatch.properties as SiteProperties
@@ -653,7 +655,7 @@ const Map = forwardRef<MapHandle, MapProps>(function Map(
   useEffect(() => {
     highlightSiteIdRef.current = highlightSiteId
     filterRevisionRef.current++
-    pendingFilterZoomRef.current = Boolean(highlightSiteId.trim() || roadFilterRef.current.trim() || operatorFilterRef.current.trim() || stateFilterRef.current.trim())
+    pendingFilterZoomRef.current = Boolean(highlightSiteId.trim() || roadFilterRef.current.trim() || operatorFilterRef.current.trim() || stateFilterRef.current.trim() || availableFilterRef.current)
     void fitPendingFilters()
   }, [highlightSiteId, fitPendingFilters])
 
@@ -661,11 +663,12 @@ const Map = forwardRef<MapHandle, MapProps>(function Map(
     operatorFilterRef.current = operatorFilter
     roadFilterRef.current = roadFilter
     stateFilterRef.current = stateFilter
+    availableFilterRef.current = availableFilter
     filterRevisionRef.current++
-    pendingFilterZoomRef.current = Boolean(highlightSiteIdRef.current.trim() || roadFilter.trim() || operatorFilter.trim() || stateFilter.trim())
-    if (mapRef.current) applyFilters(mapRef.current, roadFilter, operatorFilter, stateFilter)
+    pendingFilterZoomRef.current = Boolean(highlightSiteIdRef.current.trim() || roadFilter.trim() || operatorFilter.trim() || stateFilter.trim() || availableFilter)
+    if (mapRef.current) applyFilters(mapRef.current, roadFilter, operatorFilter, stateFilter, availableFilter)
     void fitPendingFilters()
-  }, [operatorFilter, roadFilter, stateFilter, fitPendingFilters])
+  }, [operatorFilter, roadFilter, stateFilter, availableFilter, fitPendingFilters])
 
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return
@@ -736,7 +739,7 @@ const Map = forwardRef<MapHandle, MapProps>(function Map(
         },
       }, 'parking-circles') // insert below main layer so main layer renders on top
 
-      applyFilters(map, roadFilterRef.current, operatorFilterRef.current, stateFilterRef.current)
+      applyFilters(map, roadFilterRef.current, operatorFilterRef.current, stateFilterRef.current, availableFilterRef.current)
 
       map.addSource('parking-isochrone', { type: 'geojson', data: isochroneDataRef.current, attribution: '© openrouteservice by HeiGIT | © OpenStreetMap contributors' })
       map.addLayer({

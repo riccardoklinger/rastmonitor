@@ -25,6 +25,8 @@
     "modeHistory": "⏱ 72 godz.",
     "modeDaily": "📅 90 dni",
     "search": "Szukaj parkingu",
+    "availableFilter": "Wolne miejsca teraz",
+    "availableLiveOnly": "Dostępne tylko w widoku na żywo",
     "filterOpen": "Otwórz filtry",
     "activeFilter": "Aktywny filtr: {filter}",
     "roadFilter": "Filtruj autostradę",

@@ -25,6 +25,8 @@
     "modeHistory": "⏱ 72 t",
     "modeDaily": "📅 90 dager",
     "search": "Søk etter parkering",
+    "availableFilter": "Ledige plasser nå",
+    "availableLiveOnly": "Bare tilgjengelig i sanntidsvisning",
     "filterOpen": "Åpne filtre",
     "activeFilter": "Aktivt filter: {filter}",
     "roadFilter": "Filtrer etter motorvei",

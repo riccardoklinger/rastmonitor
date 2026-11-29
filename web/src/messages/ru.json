@@ -25,6 +25,8 @@
     "modeHistory": "⏱ 72 ч",
     "modeDaily": "📅 90 дней",
     "search": "Найти парковку",
+    "availableFilter": "Свободные места сейчас",
+    "availableLiveOnly": "Доступно только в режиме реального времени",
     "filterOpen": "Открыть фильтры",
     "activeFilter": "Активный фильтр: {filter}",
     "roadFilter": "Фильтр по автобану",

@@ -3,12 +3,12 @@
 import dynamic from 'next/dynamic'
 import { useTranslations } from 'next-intl'
 import { useState, useCallback, useEffect, useRef } from 'react'
-import { Beer, Building2, Heart, List, MapPinned, Menu, Route, Search, SlidersHorizontal, X } from 'lucide-react'
+import { Beer, Building2, CircleParking, Filter, Heart, List, MapPinned, Menu, Route, Search, X } from 'lucide-react'
 import LocaleSwitcher from '@/components/LocaleSwitcher'
 import { Link } from '@/i18n/navigation'
 import RoadFilter from '@/components/RoadFilter'
 import OperatorFilter from '@/components/OperatorFilter'
-import { activeMapFilter, readHighlightedSite, readUrlFilters, updateFilterUrl, updateHighlightedSiteUrl } from '@/lib/filter-url'
+import { activeMapFilter, readAvailableFilter, readHighlightedSite, readUrlFilters, updateAvailableFilterUrl, updateFilterUrl, updateHighlightedSiteUrl } from '@/lib/filter-url'
 import type { SiteProperties, MapHandle } from '@/components/Map'
 import type { DailyMetric } from '@/components/DayPicker'
 import type { SearchResult } from '@/components/SearchBox'
@@ -47,20 +47,25 @@ export default function Home() {
   const stateToolRef = useRef<HTMLDetailsElement>(null)
   const [stateFilter, setStateFilter] = useState('')
   const [stateToolOpen, setStateToolOpen] = useState(false)
+  const [availableFilter, setAvailableFilter] = useState(false)
 
   useEffect(() => {
-    const filters = readUrlFilters(new URLSearchParams(window.location.search))
-    const highlight = readHighlightedSite(new URLSearchParams(window.location.search))
+    const params = new URLSearchParams(window.location.search)
+    const filters = readUrlFilters(params)
+    const highlight = readHighlightedSite(params)
+    const available = readAvailableFilter(params)
     const active = highlight ? { operator: '', road: '', state: '' } : activeMapFilter(filters)
     setHighlightSiteId(highlight)
     setOperatorFilter(active.operator)
     setRoadFilter(active.road)
     setStateFilter(active.state)
-    if (highlight && [filters.operator, filters.road, filters.state].some(Boolean)) {
+    setAvailableFilter(!highlight && available)
+    if (highlight && ([filters.operator, filters.road, filters.state].some(Boolean) || available)) {
       const url = new URL(window.location.href)
       url.searchParams.delete('operator')
       url.searchParams.delete('road')
       url.searchParams.delete('state')
+      url.searchParams.delete('available')
       window.history.replaceState(window.history.state, '', url)
     } else if ([filters.operator, filters.road, filters.state].filter(Boolean).length > 1) {
       window.history.replaceState(window.history.state, '', updateFilterUrl(new URL(window.location.href), active.state ? 'state' : 'operator', active.state || active.operator))
@@ -143,6 +148,7 @@ export default function Home() {
     setOperatorFilter('')
     setRoadFilter('')
     setStateFilter('')
+    setAvailableFilter(false)
     window.history.replaceState(window.history.state, '', updateHighlightedSiteUrl(new URL(window.location.href), site.datex_id))
   }, [])
 
@@ -155,6 +161,21 @@ export default function Home() {
 
   const handleTimeChange = useCallback((t: Date | null) => {
     setSnapshotTime(t)
+  }, [])
+
+  const handleAvailableFilter = useCallback(() => {
+    const available = !availableFilter
+    setAvailableFilter(available)
+    if (available) setHighlightSiteId('')
+    window.history.replaceState(window.history.state, '', updateAvailableFilterUrl(new URL(window.location.href), available))
+  }, [availableFilter])
+
+  const handleModeChange = useCallback((nextMode: ViewMode) => {
+    setMode(nextMode)
+    if (nextMode !== 'live') {
+      setAvailableFilter(false)
+      window.history.replaceState(window.history.state, '', updateAvailableFilterUrl(new URL(window.location.href), false))
+    }
   }, [])
 
   const handleDayChange = useCallback((d: string, m: DailyMetric) => {
@@ -205,7 +226,7 @@ export default function Home() {
     <main className="relative w-screen h-screen overflow-hidden">
       {/* Map fills everything except the bottom control bar */}
       <div className="absolute inset-0 bottom-14">
-        <Map ref={mapRef} onSiteSelect={setSelectedSite} onSiteClick={handleSiteOpen} dataUrl={dataUrl} metricLabel={metricLabel} highlightSiteId={highlightSiteId} operatorFilter={operatorFilter} roadFilter={roadFilter} stateFilter={stateFilter} />
+        <Map ref={mapRef} onSiteSelect={setSelectedSite} onSiteClick={handleSiteOpen} dataUrl={dataUrl} metricLabel={metricLabel} highlightSiteId={highlightSiteId} operatorFilter={operatorFilter} roadFilter={roadFilter} stateFilter={stateFilter} availableFilter={availableFilter} />
       </div>
 
       {selectedSite && (
@@ -294,7 +315,7 @@ export default function Home() {
         ] as [ViewMode, string][]).map(([m, label]) => (
           <button
             key={m}
-            onClick={() => setMode(m)}
+            onClick={() => handleModeChange(m)}
             className={`px-4 py-1.5 transition ${
               mode === m
                 ? m === 'dailymax'
@@ -336,15 +357,27 @@ export default function Home() {
         >
           <summary
             aria-label={t('filterOpen')}
-            title={roadFilter || operatorFilter || stateFilter
-              ? t('activeFilter', { filter: roadFilter || operatorFilter || stateFilter })
+            title={roadFilter || operatorFilter || stateFilter || availableFilter
+              ? t('activeFilter', { filter: [roadFilter || operatorFilter || stateFilter, availableFilter ? t('availableFilter') : ''].filter(Boolean).join(' · ') })
               : t('filterOpen')}
-            data-active={Boolean(roadFilter || operatorFilter || stateFilter)}
+            data-active={Boolean(roadFilter || operatorFilter || stateFilter || availableFilter)}
             className="map-toolbar-button"
           >
-            <SlidersHorizontal size={18} aria-hidden="true" />
+            <Filter size={18} aria-hidden="true" />
           </summary>
           <div className="absolute top-0 right-[39px] flex gap-[10px]">
+            <button
+              type="button"
+              aria-label={t('availableFilter')}
+              aria-pressed={availableFilter}
+              title={mode === 'live' ? t('availableFilter') : t('availableLiveOnly')}
+              disabled={mode !== 'live'}
+              data-active={availableFilter}
+              className="map-toolbar-button"
+              onClick={handleAvailableFilter}
+            >
+              <CircleParking size={18} aria-hidden="true" />
+            </button>
             <details ref={roadToolRef} name="filter-tools" className="relative" onToggle={event => setRoadToolOpen(event.currentTarget.open)}>
               <summary
                 aria-label={t('roadFilter')}

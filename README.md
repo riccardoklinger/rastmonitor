@@ -31,7 +31,12 @@ Betreiber und Autobahn; die inaktiven Parameter werden aus der URL entfernt.
 Betreibernamens; `road` filtert nach der Autobahnnummer (z.B. `A2`).
 `state` vergleicht den vollständigen Bundeslandnamen ohne Beachtung der
 Groß-/Kleinschreibung. Standorte ohne bekanntes Bundesland werden nicht zugeordnet.
-Alle Filter gelten in allen Zeitansichten; andere Standorte bleiben abgedimmt.
+Der zusätzliche Filter **Aktuell freie Plätze** (`available=1`) ist mit einem
+dieser drei Filter kombinierbar und zeigt nur Standorte mit ausdrücklich
+gemeldeten freien Plätzen größer als null; fehlende Werte werden nicht geschätzt.
+Er gilt nur im Live-Modus und wird beim Wechsel in eine historische Ansicht
+deaktiviert; die drei Ortsfilter gelten weiterhin in allen Zeitansichten.
+Andere Standorte bleiben abgedimmt.
 Beim Setzen eines Filters zoomt die Karte auf den umschließenden Bereich aller
 Treffer, auch beim Öffnen eines Filterlinks. Bei genau einem Treffer werden
 automatisch das Karten-Popup und die Detailseitenleiste geöffnet.
