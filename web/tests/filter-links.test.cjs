@@ -5,6 +5,13 @@ const { resolve } = require('node:path')
 const { runInNewContext } = require('node:vm')
 const ts = require('typescript')
 
+const germanMessages = require('../src/messages/de.json')
+const germanIntl = {
+  useLocale: () => 'de',
+  useTranslations: namespace => (key, values = {}) =>
+    germanMessages[namespace][key].replace(/\{(\w+)\}/g, (_, name) => String(values[name])),
+}
+
 function loadTypescript(path, imports = {}, globals = {}) {
   const source = readFileSync(resolve(__dirname, '../src', path), 'utf8')
   const { outputText } = ts.transpileModule(source, {
@@ -280,6 +287,7 @@ test('routing slider commits on release and preserves separate fallback and trav
   }
   const Map = loadTypescript('components/Map.tsx', {
     react: React, 'react/jsx-runtime': require('react/jsx-runtime'),
+    'next-intl': germanIntl, '@/i18n/navigation': { Link: 'a' },
     'react-dom/client': { createRoot() {} },
     'maplibre-gl': {}, 'lucide-react': { Layers: 'span', Navigation: 'span', Radar: 'span' },
     '@/lib/map-filters': mapFilters, '@/lib/parking-star': parkingStar,
@@ -299,39 +307,39 @@ test('routing slider commits on release and preserves separate fallback and trav
       if (match) return match
     }
   }
-  find(render(), node => node.props?.['aria-label'] === 'Sternanalyse').props.onClick()
+  find(render(), node => node.props?.['aria-label'] === germanMessages.map.starAnalysis).props.onClick()
   const slider = () => find(render(), node => node.props?.id === 'star-minutes')
   const event = value => ({ target: { value }, currentTarget: { value, setPointerCapture() {} }, pointerId: 1 })
   assert.equal(slider().props.value, 30)
-  assert.equal(effects[0][2], 30)
+  assert.equal(effects[1][2], 30)
   slider().props.onPointerDown(event('30'))
   slider().props.onChange(event('40'))
   assert.equal(slider().props.value, 40)
-  assert.equal(effects[0][2], 30)
-  assert.equal(effects[0][3], true)
+  assert.equal(effects[1][2], 30)
+  assert.equal(effects[1][3], true)
   slider().props.onPointerUp(event('40'))
   slider()
-  assert.equal(effects[0][2], 40)
-  assert.equal(effects[0][3], false)
+  assert.equal(effects[1][2], 40)
+  assert.equal(effects[1][3], false)
   slider().props.onKeyDown({ key: 'ArrowDown' })
   slider().props.onChange(event('25'))
   assert.equal(slider().props.value, 25)
-  assert.equal(effects[0][2], 40)
-  assert.equal(effects[0][3], true)
+  assert.equal(effects[1][2], 40)
+  assert.equal(effects[1][3], true)
   slider().props.onKeyUp({ ...event('25'), key: 'ArrowDown' })
   slider()
-  assert.equal(effects[0][2], 25)
-  assert.equal(effects[0][3], false)
+  assert.equal(effects[1][2], 25)
+  assert.equal(effects[1][3], false)
   slider().props.onPointerDown(event('25'))
   slider().props.onChange(event('10'))
   slider().props.onPointerCancel()
   assert.equal(slider().props.value, 25)
-  assert.equal(effects[0][2], 25)
+  assert.equal(effects[1][2], 25)
   slider().props.onChange(event('20'))
   slider().props.onBlur(event('20'))
   slider()
-  assert.equal(effects[0][2], 20)
-  const stopChecking = effectCallbacks[1]()
+  assert.equal(effects[1][2], 20)
+  const stopChecking = effectCallbacks[2]()
   await new Promise(setImmediate)
   assert.equal(slider().props['aria-label'], 'Luftlinienradius')
   assert.equal(slider().props.value, 100)
@@ -340,7 +348,7 @@ test('routing slider commits on release and preserves separate fallback and trav
   slider().props.onPointerDown(event('100'))
   slider().props.onChange(event('150'))
   assert.equal(slider().props.value, 150)
-  assert.equal(effects[0][2], 20)
+  assert.equal(effects[1][2], 20)
   slider().props.onPointerUp(event('150'))
   available = true
   await checkRouting()
@@ -506,6 +514,8 @@ test('Standortdetails is collapsible and renders addresses safely with missing-f
   const Panel = loadTypescript('components/SitePanel.tsx', {
     react: React,
     'react/jsx-runtime': require('react/jsx-runtime'),
+    'next-intl': germanIntl,
+    '@/lib/opening-status': loadTypescript('lib/opening-status.ts'),
     recharts: {},
   }).default
   const render = site => renderToStaticMarkup(React.createElement(Panel, { site, onClose() {} }))

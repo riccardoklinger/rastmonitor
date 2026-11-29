@@ -140,6 +140,36 @@ docker compose run --rm ingestion python3 seed_testdata.py
 
 Die Anwendung läuft dann unter [http://localhost:3001](http://localhost:3001).
 
+### Suchmaschinen und Sprachen
+
+Die öffentlichen Seiten verwenden für jede in `web/src/i18n/routing.ts`
+konfigurierte Sprache eigene Canonicals und gegenseitige hreflang-Verweise.
+`/sitemap.xml` enthält die lokalisierten Seiten; `/robots.txt` verweist auf
+die Sitemap. Filter- und Trackingparameter ändern den Canonical nicht.
+Die Root-URL behält die sprachabhängige Weiterleitung. Die bevorzugte
+Produktionsdomain ist `https://rast-monitor.de`.
+
+Die www-Weiterleitung in der Next.js-Middleware betrifft die dort verarbeiteten
+Seiten. Ein vorgeschalteter Proxy sollte www zusätzlich für andere Dienste und
+statische Ressourcen auf die bevorzugte Domain umleiten, sofern dies mit deren
+bestehendem Betrieb vereinbar ist.
+
+Für die SEO-Integrationstests wird ein lokaler Produktions-Build benötigt.
+Die explizite, nicht erreichbare Datenbankadresse verhindert dabei Zugriffe
+auf bestehende Datenbanken:
+
+```bash
+cd web
+DATABASE_URL=postgresql://seo:invalid@127.0.0.1:1/seo npm run build
+DATABASE_URL=postgresql://seo:invalid@127.0.0.1:1/seo npm run start -- -p 43171 -H 127.0.0.1
+# In einem zweiten Terminal:
+npm run test:seo
+node --test tests/filter-links.test.cjs
+```
+
+`SEO_TEST_URL` kann einen anderen lokalen Port auf `127.0.0.1` angeben; die
+Tests verweigern externe Ziele.
+
 ### Dienste & Ports
 
 | Dienst | Port |

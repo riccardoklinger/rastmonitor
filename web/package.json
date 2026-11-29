@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "test:seo": "node --test tests/seo.test.cjs"
   },
   "dependencies": {
     "@protomaps/basemaps": "^5.7.2",

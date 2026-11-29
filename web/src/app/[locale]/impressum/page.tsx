@@ -1,6 +1,11 @@
 import { useTranslations } from 'next-intl'
 import { Link } from '@/i18n/navigation'
 import LocaleSwitcher from '@/components/LocaleSwitcher'
+import { pageMetadata } from '@/lib/seo'
+
+export function generateMetadata({ params }: { params: Promise<{ locale: string }> }) {
+  return pageMetadata(params, '/impressum')
+}
 
 export default function Impressum() {
   const t = useTranslations('impressum')

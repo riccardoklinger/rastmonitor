@@ -4,8 +4,13 @@ import { DOWNLOAD_COOKIE, DOWNLOAD_PATH, validDownloadSession } from '@/lib/down
 import { login, logout } from './actions'
 import { Link } from '@/i18n/navigation'
 import LocaleSwitcher from '@/components/LocaleSwitcher'
+import { pageMetadata } from '@/lib/seo'
 
 export const dynamic = 'force-dynamic'
+
+export function generateMetadata({ params }: { params: Promise<{ locale: string }> }) {
+  return pageMetadata(params, '/downloads')
+}
 
 export default async function Downloads({
   params,
