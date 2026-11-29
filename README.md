@@ -40,8 +40,10 @@ Er gilt nur im Live-Modus und wird beim Wechsel in eine historische Ansicht
 deaktiviert; die drei Ortsfilter gelten weiterhin in allen Zeitansichten.
 Andere Standorte bleiben abgedimmt.
 Beim Setzen eines Filters zoomt die Karte auf den umschließenden Bereich aller
-Treffer, auch beim Öffnen eines Filterlinks. Bei genau einem Treffer werden
-automatisch das Karten-Popup und die Detailseitenleiste geöffnet.
+Treffer, auch beim Öffnen eines Filterlinks. Eine Ausnahme ist der Autobahnfilter:
+Er verändert den Kartenausschnitt nicht, auch in Kombination mit dem Filter
+für freie Plätze. Bei genau einem Treffer werden automatisch das Karten-Popup
+und die Detailseitenleiste geöffnet.
 Der Parameter `highlight=DATEX_ID` öffnet und fokussiert genau einen Rastplatz
 (Zoomstufe 10), ohne andere Punkte zu filtern; `DATEX_ID` ist die ID aus der
 Standort-API. Wenn `highlight` und Filterparameter gemeinsam vorkommen, hat

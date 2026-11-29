@@ -604,8 +604,8 @@ test('multiple, coincident, missing and unfiltered results do not request automa
   }
 })
 
-test('one matching site centers the map at exactly zoom 10', () => {
-  assert.deepEqual(zoom([site(10, 52), site(14, 54, 'A4')], 'a2', ''), [
+test('one matching operator site centers the map at exactly zoom 10', () => {
+  assert.deepEqual(zoom([site(10, 52), site(14, 54, 'A4', 'Other')], '', 'Autobahn'), [
     { method: 'flyTo', options: { center: [10, 52], zoom: 10 } },
   ])
 })
@@ -613,10 +613,26 @@ test('one matching site centers the map at exactly zoom 10', () => {
 test('multiple matches fit the complete bounding box, excluding dimmed sites', () => {
   assert.deepEqual(zoom([
     site(6, 53), site(13, 49), site(9, 55),
-    site(15, 47, 'A4'), site(5, 48, 'A2', 'Other'),
-  ], ' A2 ', ' autoBAHN '), [
+    site(15, 47, 'A4', 'Other'), site(5, 48, 'A2', 'Other'),
+  ], '', ' autoBAHN '), [
     { method: 'fitBounds', bounds: [[6, 49], [13, 55]], options: { padding: 60 } },
   ])
+})
+
+test('motorway filtering keeps the camera unchanged, including with availability enabled', () => {
+  const calls = []
+  const map = {
+    flyTo: options => calls.push(options),
+    fitBounds: (...args) => calls.push(args),
+  }
+  const first = site(10, 52)
+  first.properties.vacant_spaces = 2
+  const second = site(11, 53)
+  second.properties.vacant_spaces = 0
+  const data = { type: 'FeatureCollection', features: [first, second] }
+  assert.equal(mapFilters.zoomToFilteredSites(map, data, 'a2', ''), undefined)
+  assert.equal(mapFilters.zoomToFilteredSites(map, data, ' A2 ', '', '', true).properties, first.properties)
+  assert.deepEqual(calls, [])
 })
 
 test('operator-only filtering is case-insensitive and uses substring matching', () => {
@@ -647,7 +663,7 @@ test('no active filters, no matches and empty data leave the camera unchanged', 
 })
 
 test('coincident sites also use zoom 10 instead of a degenerate bounding box', () => {
-  assert.deepEqual(zoom([site(10, 52), site(10, 52)], 'A2', ''), [
+  assert.deepEqual(zoom([site(10, 52), site(10, 52)], '', 'Autobahn'), [
     { method: 'flyTo', options: { center: [10, 52], zoom: 10 } },
   ])
 })
@@ -699,7 +715,7 @@ test('availability layer and camera agree on reported positive spaces and combin
   }
   const result = mapFilters.zoomToFilteredSites(map, { type: 'FeatureCollection', features }, 'A2', '', '', true)
   assert.equal(result.properties, features[0].properties)
-  assert.equal(calls.at(-1)[0], 'flyTo')
+  assert.equal(calls.some(([action]) => action === 'flyTo' || action === 'fitBounds'), false)
   assert.equal(mapFilters.zoomToFilteredSites(map, { type: 'FeatureCollection', features }, 'A5', '', '', true), undefined)
   features[0].properties.state_name = 'Hessen'
   assert.equal(mapFilters.zoomToFilteredSites(map, { type: 'FeatureCollection', features }, '', 'Autobahn', 'Hessen', true).properties, features[0].properties)

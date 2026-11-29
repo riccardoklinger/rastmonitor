@@ -62,15 +62,17 @@ export function zoomToFilteredSites(map: Map, data: GeoJSON.GeoJSON, road: strin
   }
   if (!points.length) return
 
-  const first = points[0]
-  const west = Math.min(...points.map(([lng]) => lng))
-  const east = Math.max(...points.map(([lng]) => lng))
-  const south = Math.min(...points.map(([, lat]) => lat))
-  const north = Math.max(...points.map(([, lat]) => lat))
-  if (points.length === 1 || (west === east && south === north)) {
-    map.flyTo({ center: first, zoom: 10 })
-  } else {
-    map.fitBounds([[west, south], [east, north]], { padding: 60 })
+  if (!normalizedRoad) {
+    const first = points[0]
+    const west = Math.min(...points.map(([lng]) => lng))
+    const east = Math.max(...points.map(([lng]) => lng))
+    const south = Math.min(...points.map(([, lat]) => lat))
+    const north = Math.max(...points.map(([, lat]) => lat))
+    if (points.length === 1 || (west === east && south === north)) {
+      map.flyTo({ center: first, zoom: 10 })
+    } else {
+      map.fitBounds([[west, south], [east, north]], { padding: 60 })
+    }
   }
   return points.length === 1 ? singleMatch : undefined
 }
