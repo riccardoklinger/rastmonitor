@@ -2,7 +2,7 @@
 
 **Echtzeit-Auslastungsmonitor für LKW-Rastplätze in Deutschland**
 
-→ [rast-monitor.de](https://rast-monitor.de) · [Issue melden](https://github.com/riccardoklinger/rastmonitor/issues) · [Projekt unterstützen](https://github.com/sponsors/riccardoklinger)
+→ [rast-monitor.de](https://rast-monitor.de) · [Issue melden](https://github.com/riccardoklinger/rastmonitor/issues)
 
 ---
 
