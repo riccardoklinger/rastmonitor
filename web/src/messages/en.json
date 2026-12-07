@@ -256,6 +256,11 @@
     }
   },
   "about": {
+    "tabs": {
+      "about": "About",
+      "apiusage": "API usage",
+      "help": "Help"
+    },
     "back": "← Back to map",
     "title": "About RastMonitor",
     "what": "What does the map show?",

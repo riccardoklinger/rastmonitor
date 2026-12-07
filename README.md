@@ -18,6 +18,12 @@ rastmonitor visualisiert die aktuelle und historische Belegung von LKW-Rastplät
 | **72h** | Zeitreise der letzten 3 Tage (15-Minuten-Schritte) |
 | **90 Tage** | Tageshistorie mit Auswahl von Max, Mittel, Median oder Min |
 
+Die Infoseite hat drei getrennt bearbeitbare Tabs:
+[Über](web/src/app/[locale]/about/AboutTab.tsx),
+[API-Nutzung](web/src/app/[locale]/about/ApiUsageTab.tsx) und
+[Hilfe](web/src/app/[locale]/about/HelpTab.tsx).
+[AboutTabs](web/src/app/[locale]/about/AboutTabs.tsx) steuert nur den Tabwechsel.
+
 ### Teilbare Kartenfilter
 
 Die Werkzeuge **Betreiber**, **Autobahn** und **Bundesland** aktualisieren die URL. Filterlinks

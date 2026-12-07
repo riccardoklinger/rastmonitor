@@ -256,6 +256,11 @@
     }
   },
   "about": {
+    "tabs": {
+      "about": "Acerca de",
+      "help": "Ayuda",
+      "apiusage": "Uso de la API"
+    },
     "back": "← Volver al mapa",
     "title": "Acerca de RastMonitor",
     "what": "¿Qué muestra el mapa?",

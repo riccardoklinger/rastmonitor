@@ -39,6 +39,77 @@ const parkingStar = loadTypescript('lib/parking-star.ts', {
 
 const mapDirections = loadTypescript('lib/map-directions.ts')
 
+function aboutTabsHarness() {
+  let selected = 'about'
+  let focused = null
+  const refs = { current: [] }
+  const AboutTabs = loadTypescript('app/[locale]/about/AboutTabs.tsx', {
+    react: {
+      useId: () => 'about-tabs',
+      useState: () => [selected, value => { selected = value }],
+      useRef: () => refs,
+    },
+    'react/jsx-runtime': require('react/jsx-runtime'),
+  }).default
+
+  return {
+    get focused() { return focused },
+    render() {
+      const tree = AboutTabs({
+        content: { about: 'Existing about content', apiusage: 'API usage content', help: 'Help content' },
+        labels: { about: 'About', apiusage: 'API usage', help: 'Help' },
+      })
+      const tabs = tree.props.children[0].props.children
+      tabs.forEach((tab, index) => tab.props.ref({ focus() { focused = index } }))
+      return { tabs, panels: tree.props.children[1] }
+    },
+  }
+}
+
+test('about tabs preserve existing content and show only the selected panel', () => {
+  const harness = aboutTabsHarness()
+  let { tabs, panels } = harness.render()
+  assert.equal(panels[0].props.children, 'Existing about content')
+  assert.equal(panels[1].props.children, 'API usage content')
+  assert.equal(panels[2].props.children, 'Help content')
+  assert.equal(panels[0].props.hidden, false)
+
+  for (const index of [1, 2, 0]) {
+    tabs[index].props.onClick()
+    ;({ tabs, panels } = harness.render())
+    tabs.forEach((tab, tabIndex) => {
+      assert.equal(tab.props['aria-selected'], tabIndex === index)
+      assert.equal(tab.props.tabIndex, tabIndex === index ? 0 : -1)
+      assert.equal(panels[tabIndex].props.hidden, tabIndex !== index)
+      assert.equal(tab.props['aria-controls'], panels[tabIndex].props.id)
+      assert.equal(panels[tabIndex].props['aria-labelledby'], tab.props.id)
+    })
+  }
+})
+
+test('about tabs support arrow wrapping, Home, End, and native Tab navigation', () => {
+  const harness = aboutTabsHarness()
+  for (const [index, key, expected] of [
+    [0, 'ArrowLeft', 2],
+    [2, 'ArrowRight', 0],
+    [0, 'End', 2],
+    [2, 'Home', 0],
+    [0, 'ArrowRight', 1],
+    [1, 'ArrowLeft', 0],
+  ]) {
+    let prevented = false
+    harness.render().tabs[index].props.onKeyDown({ key, preventDefault() { prevented = true } })
+    assert.equal(prevented, true)
+    assert.equal(harness.focused, expected)
+    assert.equal(harness.render().tabs[expected].props['aria-selected'], true)
+  }
+
+  let prevented = false
+  harness.render().tabs[0].props.onKeyDown({ key: 'Tab', preventDefault() { prevented = true } })
+  assert.equal(prevented, false)
+  assert.equal(harness.render().tabs[0].props['aria-selected'], true)
+})
+
 test('72-hour chart distinguishes readings with the same displayed time', () => {
   const raw = [
     { fetched_at: '2026-06-01T07:30:00Z', occupancy_pct: 20 },

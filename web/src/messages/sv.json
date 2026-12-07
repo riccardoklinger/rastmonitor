@@ -256,6 +256,11 @@
     }
   },
   "about": {
+    "tabs": {
+      "about": "Om",
+      "help": "Hjälp",
+      "apiusage": "API-användning"
+    },
     "back": "← Tillbaka till kartan",
     "title": "Om RastMonitor",
     "what": "Vad visar kartan?",

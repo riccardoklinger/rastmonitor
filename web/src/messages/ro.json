@@ -256,6 +256,11 @@
     }
   },
   "about": {
+    "tabs": {
+      "about": "Despre",
+      "help": "Ajutor",
+      "apiusage": "Utilizarea API-ului"
+    },
     "back": "← Înapoi la hartă",
     "title": "Despre RastMonitor",
     "what": "Ce afișează harta?",

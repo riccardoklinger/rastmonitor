@@ -256,6 +256,11 @@
     }
   },
   "about": {
+    "tabs": {
+      "about": "Om",
+      "help": "Hjælp",
+      "apiusage": "API-brug"
+    },
     "back": "← Tilbage til kortet",
     "title": "Om RastMonitor",
     "what": "Hvad viser kortet?",
