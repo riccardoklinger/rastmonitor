@@ -280,7 +280,7 @@
 "arcgis_6":"Öffnen Sie im Bereich Katalog (Catalog) unter Projekt → Server die neu angelegte OGC-API-Verbindung.",
 "arcgis_7":"Klappen Sie die Verbindung auf, um die verfügbaren Feature-Layer anzuzeigen.",
 "arcgis_8": "Wählen Sie den gewünschten Layer aus und klicken Sie mit der rechten Maustaste auf Zu aktueller Karte hinzufügen (Add To Current Map) oder Zu neuer Karte hinzufügen (Add To New Map).",
-"apiUsageArcgis2":"Der ausgewählte Layer wird nun in der Karte dargestellt. Über die Layer-Eigenschaften können Sie weitere Einstellungen vornehmen und beispielsweise die maximale Anzahl zurückgegebener Features begrenzen.",
+"apiUsageArcgis2":"Der ausgewählte Layer wird nun in der Karte dargestellt. Über die Layer-Eigenschaften können Sie weitere Einstellungen vornehmen und beispielsweise die maximale Anzahl zurückgegebener Features begrenzen. Zusätzlich kann der Layer auch als ArcGIS Online Service genutzt werden. Der Layer ist im ArcGIS Online Katalog unter der URL https://map-nerd.maps.arcgis.com/home/item.html?id=980e0e9d681243e3bb5f0773ed64f7b1#overview zu finden.",
     "title": "Über RastMonitor",
     "what": "Was wird visualisiert?",
     "whatText1": "RastMonitor zeigt die aktuelle und historische Belegung von Lkw-Rastplätzen entlang deutscher Autobahnen in Echtzeit. Die Auslastung jedes Parkplatzes wird farblich dargestellt – von grün (wenig belegt) bis dunkelrot (überfüllt).",
