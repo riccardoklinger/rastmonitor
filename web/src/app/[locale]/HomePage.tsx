@@ -279,11 +279,11 @@ export default function Home() {
         ))}
       </div>
 
-      <div ref={toolsRef} className="absolute top-[88px] right-[10px] z-20 flex flex-col gap-[10px] text-sm">
+      <div ref={toolsRef} className="pointer-events-none absolute top-[88px] right-[10px] z-20 flex flex-col gap-[10px] text-sm">
         <details
           ref={searchToolRef}
           name="map-tools"
-          className="relative"
+          className="pointer-events-auto relative"
           onToggle={event => {
             if (event.currentTarget.open) event.currentTarget.querySelector('input')?.focus()
           }}
@@ -298,7 +298,7 @@ export default function Home() {
 
         <details
           name="map-tools"
-          className="relative"
+          className="pointer-events-auto relative"
           onToggle={event => {
             if (!event.currentTarget.open) {
               event.currentTarget.querySelectorAll<HTMLDetailsElement>('details[open]').forEach(tool => { tool.open = false })
@@ -372,7 +372,7 @@ export default function Home() {
           </div>
         </details>
 
-        <div className="relative">
+        <div className="pointer-events-auto relative">
           <button
             type="button"
             aria-label={analysis('title')}
@@ -390,7 +390,7 @@ export default function Home() {
           </div>
         </div>
 
-        <details name="map-tools" className="relative top-[39px]">
+        <details name="map-tools" className="pointer-events-auto relative mt-[39px]">
           <summary aria-label={t('legend')} title={t('legend')} className="map-toolbar-button">
             <List size={18} aria-hidden="true" />
           </summary>
