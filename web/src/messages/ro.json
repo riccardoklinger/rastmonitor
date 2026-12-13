@@ -6,6 +6,19 @@
   "language": {
     "label": "Limbă"
   },
+  "analysis": {
+    "title": "Vehicule · 72 de ore",
+    "germany": "Germania",
+    "reported": "Vehicule raportate",
+    "capacity": "Capacitate totală înregistrată",
+    "loading": "Se încarcă analiza…",
+    "error": "Analiza nu a putut fi încărcată.",
+    "noReadings": "Nu sunt disponibile numere de vehicule.",
+    "method": "Suma vehiculelor raportate la fiecare 15 minute; raportările lipsă sunt excluse. Numărul de vehicule nu corespunde neapărat locurilor ocupate.",
+    "capacityCoverage": "Capacitate cunoscută pentru {known} din {total} parcări; date actuale.",
+    "reportingCoverage": "{known} din {total} parcări raportează numărul de vehicule",
+    "availabilityNote": "Filtrul pentru locurile disponibile acum nu este aplicat."
+  },
   "home": {
     "navigationOpen": "Deschide navigarea",
     "mainNavigation": "Navigare principală",

@@ -6,6 +6,19 @@
   "language": {
     "label": "Język"
   },
+  "analysis": {
+    "title": "Pojazdy · 72 godziny",
+    "germany": "Niemcy",
+    "reported": "Zgłoszone pojazdy",
+    "capacity": "Zarejestrowana łączna pojemność",
+    "loading": "Ładowanie analizy…",
+    "error": "Nie udało się załadować analizy.",
+    "noReadings": "Brak dostępnych danych o liczbie pojazdów.",
+    "method": "Suma zgłoszonych pojazdów w okresach 15-minutowych; brakujące zgłoszenia są pomijane. Liczba pojazdów nie musi odpowiadać liczbie zajętych miejsc.",
+    "capacityCoverage": "Pojemność znana dla {known} z {total} obiektów; aktualne dane obiektów.",
+    "reportingCoverage": "{known} z {total} obiektów zgłasza liczbę pojazdów",
+    "availabilityNote": "Filtr aktualnie wolnych miejsc nie jest stosowany."
+  },
   "home": {
     "navigationOpen": "Otwórz nawigację",
     "mainNavigation": "Nawigacja główna",

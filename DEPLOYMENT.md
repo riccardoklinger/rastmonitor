@@ -233,6 +233,18 @@ wget -O tiles/germany.pmtiles \
 
 ## 5. Build and start all services
 
+For an existing database, add the nullable vehicle-count column before deploying
+the updated ingestion and web services:
+
+```bash
+docker compose exec -T db sh -c \
+  'exec psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' \
+  < db/migrate_add_vehicle_count.sql
+```
+
+New databases already get the column from `db/init.sql`. Old readings cannot be
+backfilled; vehicle counts appear after the updated ingestion script runs.
+
 ```bash
 docker compose up -d --build
 ```

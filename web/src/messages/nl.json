@@ -6,6 +6,19 @@
   "language": {
     "label": "Taal"
   },
+  "analysis": {
+    "title": "Voertuigen · 72 uur",
+    "germany": "Duitsland",
+    "reported": "Gemelde voertuigen",
+    "capacity": "Geregistreerde totale capaciteit",
+    "loading": "Analyse laden…",
+    "error": "De analyse kon niet worden geladen.",
+    "noReadings": "Geen voertuigaantallen beschikbaar.",
+    "method": "Som van gemelde voertuigen per 15 minuten; ontbrekende meldingen tellen niet mee. Voertuigen zijn niet noodzakelijk gelijk aan bezette plaatsen.",
+    "capacityCoverage": "Capaciteit bekend voor {known} van {total} locaties; huidige locatiegegevens.",
+    "reportingCoverage": "{known} van {total} locaties melden voertuigaantallen",
+    "availabilityNote": "Het filter voor nu beschikbare plaatsen wordt niet toegepast."
+  },
   "home": {
     "navigationOpen": "Navigatie openen",
     "mainNavigation": "Hoofdnavigatie",

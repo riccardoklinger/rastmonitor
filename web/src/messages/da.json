@@ -6,6 +6,19 @@
   "language": {
     "label": "Sprog"
   },
+  "analysis": {
+    "title": "Køretøjer · 72 timer",
+    "germany": "Tyskland",
+    "reported": "Indberettede køretøjer",
+    "capacity": "Registreret samlet kapacitet",
+    "loading": "Indlæser analyse…",
+    "error": "Analysen kunne ikke indlæses.",
+    "noReadings": "Ingen køretøjstal tilgængelige.",
+    "method": "Sum af indberettede køretøjer pr. 15 minutter; manglende indberetninger medregnes ikke. Køretøjer svarer ikke nødvendigvis til optagne pladser.",
+    "capacityCoverage": "Kapacitet kendt for {known} af {total} anlæg; aktuelle stamdata.",
+    "reportingCoverage": "{known} af {total} anlæg indberetter køretøjstal",
+    "availabilityNote": "Filteret for ledige pladser nu anvendes ikke."
+  },
   "home": {
     "navigationOpen": "Åbn navigation",
     "mainNavigation": "Hovednavigation",

@@ -39,6 +39,158 @@ const parkingStar = loadTypescript('lib/parking-star.ts', {
 
 const mapDirections = loadTypescript('lib/map-directions.ts')
 
+test('analysis toolbar button opens and closes its panel', () => {
+  const states = []
+  let stateIndex = 0
+  const Home = loadTypescript('app/[locale]/HomePage.tsx', {
+    'next/dynamic': { default: () => 'Dynamic' },
+    'next-intl': { useTranslations: () => key => key },
+    react: {
+      useState: initial => {
+        const index = stateIndex++
+        if (!(index in states)) states[index] = initial
+        return [states[index], update => { states[index] = typeof update === 'function' ? update(states[index]) : update }]
+      },
+      useCallback: callback => callback,
+      useEffect: () => {},
+      useRef: () => ({ current: null }),
+    },
+    'react/jsx-runtime': require('react/jsx-runtime'),
+    'lucide-react': Object.fromEntries(['Building2', 'ChartLine', 'CircleParking', 'Filter', 'List', 'MapPinned', 'Menu', 'Route', 'Search'].map(name => [name, name])),
+    '@/components/LocaleSwitcher': { default: 'LocaleSwitcher' },
+    '@/components/RoadFilter': { default: 'RoadFilter' },
+    '@/components/OperatorFilter': { default: 'OperatorFilter' },
+    '@/i18n/navigation': { Link: 'Link' },
+    '@/lib/filter-url': filters,
+  }).default
+
+  function find(node, predicate) {
+    if (!node || typeof node !== 'object') return undefined
+    if (predicate(node)) return node
+    for (const child of [node.props?.children].flat(Infinity)) {
+      const result = find(child, predicate)
+      if (result) return result
+    }
+  }
+  function render() {
+    stateIndex = 0
+    const tree = Home()
+    return {
+      button: find(tree, node => node.type === 'button' && node.props['aria-controls'] === 'occupancy-history'),
+      panel: find(tree, node => node.props?.id === 'occupancy-history'),
+    }
+  }
+  let { button, panel } = render()
+  assert.equal(button.props['aria-expanded'], false)
+  assert.equal(panel.props.hidden, true)
+  assert.equal(panel.props.children, false)
+  button.props.onClick()
+  ;({ button, panel } = render())
+  assert.equal(button.props['aria-expanded'], true)
+  assert.equal(panel.props.hidden, false)
+  assert.ok(panel.props.children)
+  button.props.onClick()
+  ;({ button, panel } = render())
+  assert.equal(button.props['aria-expanded'], false)
+  assert.equal(panel.props.hidden, true)
+})
+
+function occupancyHistory(query, logger = console) {
+  return loadTypescript('app/api/occupancy-history/route.ts', {
+    'next/server': { NextResponse: Response },
+    '@/lib/db': { default: { query } },
+  }, { URL, console: logger }).GET
+}
+
+test('occupancy history normalizes filters and surfaces database failures', async () => {
+  let parameters
+  const get = occupancyHistory(async (_sql, values) => {
+    parameters = Array.from(values)
+    return { rows: [{ vehicles: null, capacity: 100 }] }
+  })
+  const result = await get(new Request('http://localhost/api/occupancy-history?road=a2&operator=AutoBahn&state=HESSEN'))
+  assert.equal(result.status, 200)
+  assert.equal(result.headers.get('cache-control'), 'no-store')
+  assert.deepEqual(parameters, ['A2', 'autobahn', 'hessen'])
+  assert.deepEqual(await result.json(), [{ vehicles: null, capacity: 100 }])
+
+  const errors = []
+  const failing = occupancyHistory(async () => { throw new Error('database unavailable') }, {
+    error: (...args) => errors.push(args),
+  })
+  assert.equal((await failing(new Request('http://localhost/api/occupancy-history'))).status, 500)
+  assert.equal(errors.length, 1)
+})
+
+test('occupancy history aggregates reported vehicle counts and applies geographic filters', {
+  skip: process.env.OCCUPANCY_HISTORY_DB_TEST !== '1',
+}, async () => {
+  const { spawnSync } = require('node:child_process')
+  let sql
+  await occupancyHistory(async query => {
+    sql = query
+    return { rows: [] }
+  })(new Request('http://localhost/api/occupancy-history'))
+  const script = `
+    BEGIN;
+    CREATE TEMP TABLE parking_sites (datex_id text, total_spaces integer, road_identifier text, operator_name text, state_name text);
+    CREATE TEMP TABLE parking_status (id integer, datex_id text, fetched_at timestamptz, vehicle_count integer);
+    INSERT INTO parking_sites VALUES
+      ('a', 10, 'A2', 'Autobahn Alpha', 'Hessen'),
+      ('b', 20, 'A2', 'Wildcard%Name', 'Hessen'),
+      ('c', NULL, 'A8', 'Other', 'Bayern');
+    INSERT INTO parking_status VALUES
+      (1, 'a', date_bin('15 minutes', now(), TIMESTAMPTZ '2000-01-01 00:00:00+00') - interval '14 minutes', 3),
+      (2, 'a', date_bin('15 minutes', now(), TIMESTAMPTZ '2000-01-01 00:00:00+00') - interval '13 minutes', 5),
+      (3, 'b', date_bin('15 minutes', now(), TIMESTAMPTZ '2000-01-01 00:00:00+00') - interval '14 minutes', NULL),
+      (4, 'c', date_bin('15 minutes', now(), TIMESTAMPTZ '2000-01-01 00:00:00+00') - interval '14 minutes', 9),
+      (5, 'a', date_bin('15 minutes', now(), TIMESTAMPTZ '2000-01-01 00:00:00+00') - interval '29 minutes', 2),
+      (6, 'b', date_bin('15 minutes', now(), TIMESTAMPTZ '2000-01-01 00:00:00+00') - interval '29 minutes', 4);
+    PREPARE history(text, text, text) AS ${sql};
+    SELECT 'ALL'; EXECUTE history('', '', '');
+    SELECT 'STATE'; EXECUTE history('', '', 'hessen');
+    SELECT 'ROAD'; EXECUTE history('A8', '', '');
+    SELECT 'OPERATOR'; EXECUTE history('', '%', '');
+    SELECT 'EMPTY'; EXECUTE history('', '', 'missing');
+    ROLLBACK;
+  `
+  const result = spawnSync('docker', [
+    'compose', 'exec', '-T', 'db', 'sh', '-c',
+    'exec psql -X -qAt -v ON_ERROR_STOP=1 -F "|" -U "$POSTGRES_USER" -d "$POSTGRES_DB"',
+  ], { cwd: resolve(__dirname, '../..'), input: script, encoding: 'utf8' })
+  assert.equal(result.status, 0, result.stderr)
+  const groups = {}
+  let name
+  for (const line of result.stdout.trim().split('\n')) {
+    if (['ALL', 'STATE', 'ROAD', 'OPERATOR', 'EMPTY'].includes(line)) {
+      name = line
+      groups[name] = []
+    } else {
+      const [, vehicles, reporting, capacity, sites, known] = line.split('|')
+      groups[name].push({
+        vehicles: vehicles === '' ? null : Number(vehicles),
+        reporting: Number(reporting),
+        capacity: capacity === '' ? null : Number(capacity),
+        sites: Number(sites),
+        known: Number(known),
+      })
+    }
+  }
+  const reports = key => groups[key].filter(row => row.vehicles !== null)
+  assert.deepEqual(reports('ALL').map(row => [row.vehicles, row.reporting]), [[6, 2], [14, 2]])
+  assert.deepEqual(reports('STATE').map(row => [row.vehicles, row.reporting]), [[6, 2], [5, 1]])
+  assert.deepEqual(reports('ROAD').map(row => row.vehicles), [9])
+  assert.deepEqual(reports('OPERATOR').map(row => row.vehicles), [4])
+  assert.equal(groups.ALL[0].capacity, 30)
+  assert.equal(groups.ALL[0].known, 2)
+  assert.equal(groups.ALL[0].sites, 3)
+  assert.equal(groups.STATE[0].capacity, 30)
+  assert.equal(groups.OPERATOR[0].capacity, 20)
+  assert.equal(reports('EMPTY').length, 0)
+  assert.equal(groups.EMPTY[0].capacity, null)
+  assert.equal(groups.EMPTY[0].sites, 0)
+})
+
 function aboutTabsHarness() {
   let selected = 'about'
   let focused = null

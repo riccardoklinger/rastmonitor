@@ -6,6 +6,19 @@
   "language": {
     "label": "Sprache"
   },
+  "analysis": {
+    "title": "Fahrzeuge · 72 Stunden",
+    "germany": "Deutschland",
+    "reported": "Gemeldete Fahrzeuge",
+    "capacity": "Hinterlegte Gesamtkapazität",
+    "loading": "Analyse wird geladen…",
+    "error": "Die Analyse konnte nicht geladen werden.",
+    "noReadings": "Keine Fahrzeugzahlen verfügbar.",
+    "method": "Summe gemeldeter Fahrzeuge je 15 Minuten; fehlende Meldungen sind nicht enthalten. Fahrzeuge entsprechen nicht zwingend belegten Stellplätzen.",
+    "capacityCoverage": "Kapazität für {known} von {total} Anlagen bekannt; aktuelle Stammdaten.",
+    "reportingCoverage": "{known} von {total} Anlagen melden Fahrzeugzahlen",
+    "availabilityNote": "Der Filter „Aktuell freie Plätze“ wird nicht berücksichtigt."
+  },
   "home": {
     "navigationOpen": "Navigation öffnen",
     "mainNavigation": "Hauptnavigation",

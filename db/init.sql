@@ -31,6 +31,7 @@ CREATE TABLE IF NOT EXISTS parking_status (
     occupancy_pct       NUMERIC(5, 2),   -- 0–100+; values >100 indicate overcrowded
     vacant_spaces       INTEGER,
     occupied_spaces     INTEGER,
+    vehicle_count       INTEGER,
     occupancy_trend     TEXT,            -- ParkingOccupancyTrendEnum
     site_status         TEXT,            -- ParkingSiteStatusEnum
     opening_status      TEXT,            -- OpeningStatusEnum

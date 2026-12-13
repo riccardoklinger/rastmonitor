@@ -6,6 +6,19 @@
   "language": {
     "label": "Idioma"
   },
+  "analysis": {
+    "title": "Vehículos · 72 horas",
+    "germany": "Alemania",
+    "reported": "Vehículos notificados",
+    "capacity": "Capacidad total registrada",
+    "loading": "Cargando análisis…",
+    "error": "No se pudo cargar el análisis.",
+    "noReadings": "No hay cifras de vehículos disponibles.",
+    "method": "Suma de vehículos notificados por cada 15 minutos; se excluyen los datos no comunicados. Los vehículos no equivalen necesariamente a las plazas ocupadas.",
+    "capacityCoverage": "Capacidad conocida para {known} de {total} áreas; datos actuales.",
+    "reportingCoverage": "{known} de {total} áreas notifican cifras de vehículos",
+    "availabilityNote": "No se aplica el filtro de plazas disponibles ahora."
+  },
   "home": {
     "navigationOpen": "Abrir navegación",
     "mainNavigation": "Navegación principal",

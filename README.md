@@ -18,6 +18,17 @@ rastmonitor visualisiert die aktuelle und historische Belegung von LKW-Rastplät
 | **72h** | Zeitreise der letzten 3 Tage (15-Minuten-Schritte) |
 | **90 Tage** | Tageshistorie mit Auswahl von Max, Mittel, Median oder Min |
 
+Der Diagramm-Button unter dem Kartenfilter öffnet und schließt die Analyse links
+neben dem Button. Sie zeigt die Summe der ausdrücklich gemeldeten
+Fahrzeuge je 15-Minuten-Intervall über die letzten 72 Stunden und die
+Summe der bekannten aktuellen Gesamtkapazitäten. Fehlende Fahrzeugmeldungen und
+Kapazitäten werden nicht geschätzt; die Anzahl meldender Anlagen steht im
+Diagramm-Tooltip. Historische Kapazitäten sind nicht verfügbar. Bundesland-,
+Betreiber- und Autobahnfilter gelten auch für die Analyse, der Filter **Aktuell
+freie Plätze** dagegen nicht. Fahrzeugzahlen und belegte Stellplätze müssen nicht
+übereinstimmen. Fahrzeugzahlen sind erst ab dem Zeitpunkt verfügbar, ab dem sie
+vom Fetcher gespeichert werden.
+
 Die Infoseite hat drei getrennt bearbeitbare Tabs:
 [Über](web/src/app/[locale]/about/AboutTab.tsx),
 [API-Nutzung](web/src/app/[locale]/about/ApiUsageTab.tsx) und

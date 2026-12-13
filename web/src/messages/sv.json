@@ -6,6 +6,19 @@
   "language": {
     "label": "Språk"
   },
+  "analysis": {
+    "title": "Fordon · 72 timmar",
+    "germany": "Tyskland",
+    "reported": "Rapporterade fordon",
+    "capacity": "Registrerad total kapacitet",
+    "loading": "Laddar analys…",
+    "error": "Analysen kunde inte laddas.",
+    "noReadings": "Inga fordonstal tillgängliga.",
+    "method": "Summa rapporterade fordon per 15 minuter; saknade rapporter räknas inte med. Fordon motsvarar inte nödvändigtvis upptagna platser.",
+    "capacityCoverage": "Kapacitet känd för {known} av {total} anläggningar; aktuella anläggningsdata.",
+    "reportingCoverage": "{known} av {total} anläggningar rapporterar antal fordon",
+    "availabilityNote": "Filtret för lediga platser just nu tillämpas inte."
+  },
   "home": {
     "navigationOpen": "Öppna navigering",
     "mainNavigation": "Huvudnavigering",

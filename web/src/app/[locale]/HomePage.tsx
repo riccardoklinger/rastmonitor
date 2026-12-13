@@ -3,7 +3,7 @@
 import dynamic from 'next/dynamic'
 import { useTranslations } from 'next-intl'
 import { useState, useCallback, useEffect, useRef } from 'react'
-import { Building2, CircleParking, Filter, List, MapPinned, Menu, Route, Search } from 'lucide-react'
+import { Building2, ChartLine, CircleParking, Filter, List, MapPinned, Menu, Route, Search } from 'lucide-react'
 import LocaleSwitcher from '@/components/LocaleSwitcher'
 import { Link } from '@/i18n/navigation'
 import RoadFilter from '@/components/RoadFilter'
@@ -18,12 +18,14 @@ const SitePanel = dynamic(() => import('@/components/SitePanel'), { ssr: false }
 const TimeSlider = dynamic(() => import('@/components/TimeSlider'), { ssr: false })
 const DayPicker = dynamic(() => import('@/components/DayPicker'), { ssr: false })
 const SearchBox = dynamic(() => import('@/components/SearchBox'), { ssr: false })
+const OccupancyHistory = dynamic(() => import('@/components/OccupancyHistory'), { ssr: false })
 
 type ViewMode = 'live' | 'history' | 'dailymax'
 
 export default function Home() {
   const t = useTranslations('home')
   const about = useTranslations('about')
+  const analysis = useTranslations('analysis')
   const [selectedSite, setSelectedSite] = useState<SiteProperties | null>(null)
   const [mode, setMode] = useState<ViewMode>('live')
   const [snapshotTime, setSnapshotTime] = useState<Date | null>(null)
@@ -45,6 +47,7 @@ export default function Home() {
   const [stateFilter, setStateFilter] = useState('')
   const [stateToolOpen, setStateToolOpen] = useState(false)
   const [availableFilter, setAvailableFilter] = useState(false)
+  const [analysisOpen, setAnalysisOpen] = useState(false)
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
@@ -229,7 +232,6 @@ export default function Home() {
       {selectedSite && (
         <SitePanel site={selectedSite} onClose={handleSiteClose} />
       )}
-
       {/* Navigation menu above the map controls */}
       <details name="map-tools" className="group absolute top-[10px] right-[10px] z-20 text-sm">
         <summary
@@ -369,6 +371,24 @@ export default function Home() {
             </details>
           </div>
         </details>
+
+        <div className="relative">
+          <button
+            type="button"
+            aria-label={analysis('title')}
+            title={analysis('title')}
+            aria-expanded={analysisOpen}
+            aria-controls="occupancy-history"
+            data-active={analysisOpen}
+            className="map-toolbar-button"
+            onClick={() => setAnalysisOpen(open => !open)}
+          >
+            <ChartLine size={18} aria-hidden="true" />
+          </button>
+          <div id="occupancy-history" hidden={!analysisOpen} className="absolute top-0 right-[39px] w-96 max-w-[calc(100vw-59px)]">
+            {analysisOpen && <OccupancyHistory road={roadFilter} operator={operatorFilter} state={stateFilter} />}
+          </div>
+        </div>
 
         <details name="map-tools" className="relative">
           <summary aria-label={t('legend')} title={t('legend')} className="map-toolbar-button">

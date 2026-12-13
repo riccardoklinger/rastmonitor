@@ -6,6 +6,19 @@
   "language": {
     "label": "Langue"
   },
+  "analysis": {
+    "title": "Véhicules · 72 heures",
+    "germany": "Allemagne",
+    "reported": "Véhicules signalés",
+    "capacity": "Capacité totale enregistrée",
+    "loading": "Chargement de l’analyse…",
+    "error": "Impossible de charger l’analyse.",
+    "noReadings": "Aucun nombre de véhicules disponible.",
+    "method": "Somme des véhicules signalés par tranche de 15 minutes ; les données manquantes sont exclues. Le nombre de véhicules ne correspond pas nécessairement aux places occupées.",
+    "capacityCoverage": "Capacité connue pour {known} aires sur {total} ; données actuelles.",
+    "reportingCoverage": "{known} aires sur {total} signalent le nombre de véhicules",
+    "availabilityNote": "Le filtre des places actuellement disponibles ne s’applique pas."
+  },
   "home": {
     "navigationOpen": "Ouvrir la navigation",
     "mainNavigation": "Navigation principale",

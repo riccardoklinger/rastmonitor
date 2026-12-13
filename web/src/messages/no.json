@@ -6,6 +6,19 @@
   "language": {
     "label": "Språk"
   },
+  "analysis": {
+    "title": "Kjøretøy · 72 timer",
+    "germany": "Tyskland",
+    "reported": "Rapporterte kjøretøy",
+    "capacity": "Registrert total kapasitet",
+    "loading": "Laster analyse…",
+    "error": "Analysen kunne ikke lastes.",
+    "noReadings": "Ingen kjøretøytall tilgjengelig.",
+    "method": "Sum av rapporterte kjøretøy per 15 minutter; manglende rapporter er ikke medregnet. Kjøretøy tilsvarer ikke nødvendigvis opptatte plasser.",
+    "capacityCoverage": "Kapasitet kjent for {known} av {total} anlegg; gjeldende anleggsdata.",
+    "reportingCoverage": "{known} av {total} anlegg rapporterer kjøretøytall",
+    "availabilityNote": "Filteret for ledige plasser nå brukes ikke."
+  },
   "home": {
     "navigationOpen": "Åpne navigasjon",
     "mainNavigation": "Hovednavigasjon",

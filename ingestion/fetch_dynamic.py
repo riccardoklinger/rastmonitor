@@ -12,6 +12,7 @@ DATEX II structure:
                 │     ├── parkingOccupancy              ← fill % (0–100+)
                 │     ├── parkingNumberOfVacantSpaces
                 │     ├── parkingNumberOfOccupiedSpaces
+                │     ├── parkingNumberOfVehicles
                 │     └── parkingOccupancyTrend
                 ├── parkingSiteStatus                   ← e.g. "spacesAvailable"
                 └── parkingSiteOpeningStatus            ← e.g. "open"
@@ -84,11 +85,13 @@ def parse_records(root):
         occupancy_pct = None
         vacant_spaces = None
         occupied_spaces = None
+        vehicle_count = None
         occupancy_trend = None
         if occupancy_el is not None:
             occupancy_pct = _float(occupancy_el, "parkingOccupancy")
             vacant_spaces = _int(occupancy_el, "parkingNumberOfVacantSpaces")
             occupied_spaces = _int(occupancy_el, "parkingNumberOfOccupiedSpaces")
+            vehicle_count = _int(occupancy_el, "parkingNumberOfVehicles")
             occupancy_trend = _text(occupancy_el, "parkingOccupancyTrend")
 
         site_status = _text(status_el, "parkingSiteStatus")
@@ -99,6 +102,7 @@ def parse_records(root):
             "occupancy_pct": occupancy_pct,
             "vacant_spaces": vacant_spaces,
             "occupied_spaces": occupied_spaces,
+            "vehicle_count": vehicle_count,
             "occupancy_trend": occupancy_trend,
             "site_status": site_status,
             "opening_status": opening_status,
@@ -115,7 +119,7 @@ def insert(records):
 
     sql = """
         INSERT INTO parking_status
-            (datex_id, occupancy_pct, vacant_spaces, occupied_spaces,
+            (datex_id, occupancy_pct, vacant_spaces, occupied_spaces, vehicle_count,
              occupancy_trend, site_status, opening_status, status_origin_time)
         VALUES %s
         ON CONFLICT DO NOTHING
@@ -126,6 +130,7 @@ def insert(records):
             r["occupancy_pct"],
             r["vacant_spaces"],
             r["occupied_spaces"],
+            r["vehicle_count"],
             r["occupancy_trend"],
             r["site_status"],
             r["opening_status"],

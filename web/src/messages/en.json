@@ -6,6 +6,19 @@
   "language": {
     "label": "Language"
   },
+  "analysis": {
+    "title": "Vehicles · 72 hours",
+    "germany": "Germany",
+    "reported": "Reported vehicles",
+    "capacity": "Recorded total capacity",
+    "loading": "Loading analysis…",
+    "error": "Could not load the analysis.",
+    "noReadings": "No vehicle counts available.",
+    "method": "Sum of reported vehicles per 15 minutes; missing reports are excluded. Vehicles do not necessarily equal occupied spaces.",
+    "capacityCoverage": "Capacity known for {known} of {total} sites; current site data.",
+    "reportingCoverage": "{known} of {total} sites report vehicle counts",
+    "availabilityNote": "The available-now filter is not applied."
+  },
   "home": {
     "navigationOpen": "Open navigation",
     "mainNavigation": "Main navigation",
