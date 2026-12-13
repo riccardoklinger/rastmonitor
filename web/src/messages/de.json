@@ -19,6 +19,40 @@
     "reportingCoverage": "{known} von {total} Anlagen melden Fahrzeugzahlen",
     "availabilityNote": "Der Filter „Aktuell freie Plätze“ wird nicht berücksichtigt."
   },
+  "help": {
+    "map": {
+      "title": "Karte und Farben",
+      "text": "Jeder Punkt steht für eine Parkanlage. Die Farbe zeigt die gemeldete Auslastung: Grün bedeutet weniger als 50 %, Gelb ab 50 %, Orange ab 80 %, Rot ab 95 % und Dunkelrot ab 100 %. Grau bedeutet, dass keine Auslastung vorliegt. Die Legende öffnet sich über das Listensymbol. Ein grüner Punkt garantiert weder freie Zufahrt noch kostenlose oder tatsächlich nutzbare Stellplätze; etwa Sperrungen und Gebühren können abweichen."
+    },
+    "details": {
+      "title": "Parkplatz suchen und Details öffnen",
+      "text": "Suchen Sie über die Lupe nach einer Parkanlage oder wählen Sie einen Punkt auf der Karte. Das Popup und die Seitenleiste zeigen verfügbare Angaben wie Auslastung, Kapazität, Adresse, Betreiber und Öffnungsstatus. In der Seitenleiste finden Sie außerdem die Belegungsverläufe. Über die Kartenlinks im Popup können Sie eine externe Routenplanung öffnen."
+    },
+    "time": {
+      "title": "Live und historische Ansichten",
+      "text": "Wählen Sie oben Live, 72h oder 90 Tage. Live zeigt die zuletzt verfügbaren Meldungen; neue Daten werden üblicherweise alle 15 Minuten abgerufen. In 72h wählen Sie unten per Regler oder Datum und Uhrzeit einen Zeitpunkt und können die Entwicklung abspielen. Bei 90 Tagen wählen Sie ein Datum und Maximum, Mittelwert, Median oder Minimum. Nicht für jeden Zeitraum liegen Messungen vor."
+    },
+    "filters": {
+      "title": "Filter und teilbare Links",
+      "text": "Öffnen Sie das Filtersymbol und wählen Sie Autobahn, Betreiber oder Bundesland. Diese drei Filter schließen einander aus; nicht passende Punkte werden abgeblendet. Im Live-Modus kann zusätzlich nach aktuell freien Plätzen gefiltert werden, soweit die Quelle diese meldet. Der Filter ist keine Garantie für die Nutzbarkeit. Die Adresszeile enthält die Auswahl und kann geteilt werden."
+    },
+    "analysis": {
+      "title": "Fahrzeuganalyse",
+      "text": "Das Diagrammsymbol unter dem Filter öffnet die 72-Stunden-Analyse. Sie zeigt die Summe gemeldeter Fahrzeuge je 15 Minuten und die aktuell hinterlegte Gesamtkapazität für Deutschland oder den gewählten Ortsfilter. Fehlende Meldungen werden nicht geschätzt; der Tooltip zeigt die Zahl meldender Anlagen. Fahrzeugzahl und belegte Stellplätze müssen nicht übereinstimmen. Der Filter für aktuell freie Plätze gilt hier nicht."
+    },
+    "reachability": {
+      "title": "Erreichbarkeit",
+      "text": "Aktivieren Sie die Erreichbarkeitsanalyse über das Radarsymbol. Wählen Sie einen Ausgangspunkt auf der Karte oder nutzen Sie bei erteilter Standortfreigabe Ihren Standort und stellen Sie die Lkw-Fahrzeit ein. Die Ergebnisliste zeigt erreichbare Anlagen und verfügbare Angaben zu freien Plätzen. Ist das Routing nicht verfügbar, wird stattdessen ein ausdrücklich gekennzeichneter Luftlinienradius verwendet."
+    },
+    "data": {
+      "title": "Tabelle, Downloads und API",
+      "text": "Das Menü oben rechts führt zur Tabelle: Dort können Sie Ansichten wechseln, Spalten sortieren und filtern sowie die angezeigten Daten als CSV exportieren. Die Downloadseite bietet Tagesdaten als GeoPackage nach Anmeldung; Zugangsdaten können dort angefragt werden. Die öffentliche OGC API und Hinweise zur Nutzung in QGIS und ArcGIS finden Sie über das Menü beziehungsweise im Tab API Nutzung."
+    },
+    "basemaps": {
+      "title": "Hintergrundkarten und Datenschutz",
+      "text": "Über die Kartenauswahl wechseln Sie die Hintergrundkarte. Externe Karten und ihre Vorschaubilder werden erst nach Ihrer Zustimmung geladen; dabei erhalten die jeweiligen Anbieter Ihre IP-Adresse und angeforderte Kartenausschnitte. Ohne Zustimmung bleibt eine lokale Hintergrundkarte verfügbar. Ihre Entscheidung können Sie in der Kartenauswahl ändern."
+    }
+  },
   "home": {
     "navigationOpen": "Navigation öffnen",
     "mainNavigation": "Hauptnavigation",

@@ -262,6 +262,38 @@ test('about tabs support arrow wrapping, Home, End, and native Tab navigation', 
   assert.equal(harness.render().tabs[0].props['aria-selected'], true)
 })
 
+test('help renders every section with complete translations in all supported languages', () => {
+  const { routing } = loadTypescript('i18n/routing.ts', {
+    'next-intl/routing': { defineRouting: config => config },
+  })
+  const sections = ['map', 'details', 'time', 'filters', 'analysis', 'reachability', 'data', 'basemaps']
+  const { createTranslator } = require('next-intl')
+
+  for (const locale of routing.locales) {
+    const messages = require(`../src/messages/${locale}.json`)
+    for (const section of sections) {
+      for (const field of ['title', 'text']) {
+        assert.ok(typeof messages.help?.[section]?.[field] === 'string' && messages.help[section][field].trim(), `${locale}: ${section}.${field}`)
+      }
+    }
+    const HelpTab = loadTypescript('app/[locale]/about/HelpTab.tsx', {
+      'next-intl': {
+        useTranslations: namespace => createTranslator({
+          locale, messages, namespace, onError: error => { throw error },
+        }),
+      },
+      'react/jsx-runtime': require('react/jsx-runtime'),
+    }).default
+    const [heading, renderedSections] = HelpTab().props.children
+    assert.equal(heading.props.children, messages.about.tabs.help)
+    assert.equal(renderedSections.length, sections.length)
+    renderedSections.forEach((section, index) => {
+      assert.equal(section.props.children[0].props.children, messages.help[sections[index]].title)
+      assert.equal(section.props.children[1].props.children, messages.help[sections[index]].text)
+    })
+  }
+})
+
 test('72-hour chart distinguishes readings with the same displayed time', () => {
   const raw = [
     { fetched_at: '2026-06-01T07:30:00Z', occupancy_pct: 20 },

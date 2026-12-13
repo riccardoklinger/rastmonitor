@@ -19,6 +19,40 @@
     "reportingCoverage": "{known} of {total} sites report vehicle counts",
     "availabilityNote": "The available-now filter is not applied."
   },
+  "help": {
+    "map": {
+      "title": "Map and colours",
+      "text": "Each point represents a parking area. Its colour indicates reported occupancy: green is below 50%, yellow from 50%, orange from 80%, red from 95% and dark red from 100%. Grey means occupancy data is unavailable. Open the legend using the list icon. A green point does not guarantee access or free-of-charge or usable spaces; closures and fees may differ."
+    },
+    "details": {
+      "title": "Find a parking area and open its details",
+      "text": "Use the magnifying glass to search for a parking area, or select a point on the map. The popup and sidebar show available information such as occupancy, capacity, address, operator and opening status. The sidebar also contains occupancy histories. Use the map links in the popup to open an external route planner."
+    },
+    "time": {
+      "title": "Live and historical views",
+      "text": "Select Live, 72h or 90 days at the top. Live shows the latest available reports; new data is normally fetched every 15 minutes. In 72h, use the slider or date and time at the bottom to select a moment or play the history. In 90 days, choose a date and maximum, mean, median or minimum. Measurements are not available for every period."
+    },
+    "filters": {
+      "title": "Filters and shareable links",
+      "text": "Open the filter icon and select a motorway, operator or state. These three filters are mutually exclusive; non-matching points are dimmed. In live mode you can also filter for spaces currently available when the source reports them. This is not a guarantee of usability. The address bar contains the selection and can be shared."
+    },
+    "analysis": {
+      "title": "Vehicle analysis",
+      "text": "The chart icon below the filter opens the 72-hour analysis. It shows the sum of reported vehicles per 15 minutes and the currently recorded total capacity for Germany or the selected geographic filter. Missing reports are not estimated; the tooltip shows the number of reporting areas. Vehicle counts do not necessarily equal occupied spaces. The available-now filter does not apply here."
+    },
+    "reachability": {
+      "title": "Reachability",
+      "text": "Activate reachability analysis using the radar icon. Choose a starting point on the map or, with location permission, use your location, then set the truck travel time. The results list shows reachable areas and available information about free spaces. If routing is unavailable, an explicitly labelled straight-line radius is used instead."
+    },
+    "data": {
+      "title": "Table, downloads and API",
+      "text": "The menu at the top right leads to the table, where you can switch views, sort and filter columns, and export the displayed data as CSV. The downloads page offers daily data as a GeoPackage after sign-in; you can request credentials there. The public OGC API is available from the menu, and the API usage tab explains how to use it with QGIS and ArcGIS."
+    },
+    "basemaps": {
+      "title": "Basemaps and privacy",
+      "text": "Use the basemap selector to change the background map. External maps and previews load only after your consent; the relevant providers then receive your IP address and requested map areas. A local basemap remains available without consent. You can change your choice in the basemap selector."
+    }
+  },
   "home": {
     "navigationOpen": "Open navigation",
     "mainNavigation": "Main navigation",
