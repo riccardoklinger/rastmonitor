@@ -250,7 +250,32 @@
     }
   },
   "about": {
+    "tabs": {
+      "about": "About",
+      "apiusage": "API usage",
+      "help": "Help"
+    },
     "back": "← Back to map",
+    "apiUsageQgis_start": "Rastmonitor offers a modern access point to the data via a central API using the OGC API Features",
+
+"apiLink": "central API",
+"apiUsageQgis_end": "This API can be embedded and visualized in QGIS using the following workflow:",
+"qgis_1": "Open the data source manager (CMD+L)",
+"qgis_2": "Select the WFS / OGC API Features option",
+"qgis_3": "Create new",
+"qgis_4": "Give a name and use 'https://rast-monitor.de/ogcapi/' as the URL and save",
+"qgis_5": "Connect to the data source",
+"qgis_6": "Add the desired layer to your map.",
+"apiUsageArcgis": "The integration is done using the following workflow:",
+"arcgis_1": "Open ArcGIS Pro and switch to the Insert tab.",
+"arcgis_2": "In the Project group, select Connections.",
+"arcgis_3": "Select Server → New OGC API Server.",
+"arcgis_4": "In the dialog box, enter the following address under Server URL: 'https://rast-monitor.de/ogcapi'",
+"arcgis_5": "Click OK to establish the connection.",
+"arcgis_6": "In the Catalog pane, under Project → Server, open the newly created OGC API connection.",
+"arcgis_7": "Expand the connection to view the available feature layers.",
+"arcgis_8": "Select the desired layer and right-click to Add To Current Map or Add To New Map.",
+"apiUsageArcgis2":"The selected layer is now displayed on the map. You can make further settings via the layer properties and, for example, limit the maximum number of features returned. The layer can also be used as an ArcGIS Online service. It is available in the ArcGIS Online catalog at https://map-nerd.maps.arcgis.com/home/item.html?id=980e0e9d681243e3bb5f0773ed64f7b1#overview.",
     "title": "About RastMonitor",
     "what": "What does the map show?",
     "whatText1": "RastMonitor shows current and historical occupancy at truck parking areas along German motorways. Each area's occupancy is colour-coded, from green (few spaces occupied) to dark red (overcrowded).",

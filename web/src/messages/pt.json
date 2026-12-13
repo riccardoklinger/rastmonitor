@@ -250,7 +250,32 @@
     }
   },
   "about": {
+    "tabs": {
+      "about": "Sobre",
+      "help": "Ajuda",
+      "apiusage": "Utilização da API"
+    },
     "back": "← Voltar ao mapa",
+    "apiUsageQgis_start": "O Rastmonitor oferece um ponto de acesso moderno aos dados através de uma API central utilizando as capacidades da API OGC",
+"apiLink": "API central",
+"apiUsageQgis_end": "Esta API pode ser incorporada e visualizada no QGIS utilizando o seguinte workflow:",
+"qgis_1": "Abrir o gestor de fontes de dados (CMD+L)",
+"qgis_2": "Selecione a opção Recursos da API WFS/OGC",
+"qgis_3": "Criar novo",
+"qgis_4": "Dê um nome e use 'https://rast-monitor.de/ogcapi/' como URL e guarde",
+"qgis_5": "Ligar à fonte de dados",
+"qgis_6": "Adicione a camada pretendida ao seu mapa.",
+"apiUsageArcgis": "A integração é feita utilizando o seguinte workflow:",
+"arcgis_1": "Abra o ArcGIS Pro e aceda ao separador Inserir.",
+"arcgis_2": "No grupo Projecto, seleccione Ligações.",
+"arcgis_3": "Selecionar Servidor → Novo Servidor API OGC.",
+"arcgis_4": "Na caixa de diálogo, introduza o seguinte endereço em URL do Servidor: 'https://rast-monitor.de/ogcapi'",
+"arcgis_5": "Clique em OK para estabelecer a ligação.",
+"arcgis_6": "No painel Catálogo, em Project → Server, abra a ligação API OGC recém-criada.",
+"arcgis_7": "Expanda a ligação para visualizar as camadas de feições disponíveis.",
+"arcgis_8": "Selecione a camada pretendida e clique com o botão direito do rato para Adicionar ao Mapa Atual ou Adicionar a um Novo Mapa.",
+
+"apiUsageArcgis2": "A camada selecionada está agora a ser apresentada no mapa. Pode efetuar definições adicionais através das propriedades da camada e, por exemplo, limitar o número máximo de características devolvidas. A camada também pode ser utilizada como serviço ArcGIS Online. Está disponível no catálogo ArcGIS Online em https://map-nerd.maps.arcgis.com/home/item.html?id=980e0e9d681243e3bb5f0773ed64f7b1#overview.",
     "title": "Sobre o RastMonitor",
     "what": "O que mostra o mapa?",
     "whatText1": "O RastMonitor mostra a ocupação atual e histórica das áreas de estacionamento para camiões ao longo das autoestradas alemãs. A ocupação é indicada por cores, do verde (poucos lugares ocupados) ao vermelho-escuro (sobrelotado).",

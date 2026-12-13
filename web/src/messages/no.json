@@ -250,7 +250,32 @@
     }
   },
   "about": {
+    "tabs": {
+      "about": "Om",
+      "help": "Hjelp",
+      "apiusage": "API-bruk"
+    },
     "back": "← Tilbake til kartet",
+    "apiUsageQgis_start": "Rastmonitor tilbyr et moderne tilgangspunkt til dataene via et sentralt API ved bruk av OGC API-funksjonene",
+
+"apiLink": "sentral API",
+"apiUsageQgis_end": "Dette API-et kan bygges inn og visualiseres i QGIS ved hjelp av følgende arbeidsflyt:",
+"qgis_1": "Åpne datakildebehandleren (CMD+L)",
+"qgis_2": "Velg alternativet WFS / OGC API-funksjoner",
+"qgis_3": "Opprett ny",
+"qgis_4": "Gi et navn og bruk 'https://rast-monitor.de/ogcapi/' som URL og lagre",
+"qgis_5": "Koble til datakilden",
+"qgis_6": "Legg til ønsket lag på kartet ditt.",
+"apiUsageArcgis": "Integrasjonen gjøres ved hjelp av følgende arbeidsflyt:",
+"arcgis_1": "Åpne ArcGIS Pro og Bytt til Sett inn-fanen.",
+"arcgis_2": "I Prosjekt-gruppen velger du Tilkoblinger.",
+"arcgis_3": "Velg Server → Ny OGC API-server.",
+"arcgis_4": "I dialogboksen skriver du inn følgende adresse under Server-URL: 'https://rast-monitor.de/ogcapi'",
+"arcgis_5": "Klikk OK for å opprette tilkoblingen.",
+"arcgis_6": "I Katalog-ruten, under Prosjekt → Server, åpner du den nyopprettede OGC API-tilkoblingen.",
+"arcgis_7": "Utvid tilkoblingen for å se de tilgjengelige funksjonslagene.",
+"arcgis_8": "Velg ønsket lag og høyreklikk for å Legge til i gjeldende kart eller Legge til i nytt kart.",
+"apiUsageArcgis2": "Det valgte laget vises nå på kartet. Du kan gjøre ytterligere innstillinger via lagegenskapene og for eksempel begrense det maksimale antallet funksjoner som returneres. Laget kan også brukes som en ArcGIS Online-tjeneste. Det finnes i ArcGIS Online-katalogen på https://map-nerd.maps.arcgis.com/home/item.html?id=980e0e9d681243e3bb5f0773ed64f7b1#overview.",
     "title": "Om RastMonitor",
     "what": "Hva viser kartet?",
     "whatText1": "RastMonitor viser nåværende og historisk belegg på lastebilparkeringer langs tyske motorveier. Belegget vises med farger, fra grønt (få plasser opptatt) til mørkerødt (overfylt).",

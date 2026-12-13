@@ -250,7 +250,41 @@
     }
   },
   "about": {
+    "tabs": {
+      "about": "Informazioni",
+      "help": "Aiuto",
+      "apiusage": "Uso dell'API"
+    },
     "back": "← Torna alla mappa",
+    "apiUsageQgis_start": "Rastmonitor offre un punto di accesso moderno ai dati tramite un'API centrale che utilizza le funzionalità API OGC",
+
+"apiLink": "API centrale",
+
+"apiUsageQgis_end": "Questa API può essere integrata e visualizzata in QGIS utilizzando il seguente flusso di lavoro:",
+
+"qgis_1": "Apri il gestore delle sorgenti dati (CMD+L)",
+
+"qgis_2": "Seleziona l'opzione Funzionalità API WFS / OGC",
+
+"qgis_3": "Crea nuovo",
+
+"qgis_4": "Assegna un nome e usa 'https://rast-monitor.de/ogcapi/' come URL e salva",
+
+"qgis_5": "Connettiti alla sorgente dati",
+
+"qgis_6": "Aggiungi il layer desiderato alla tua mappa.",
+
+"apiUsageArcgis": "L'integrazione viene eseguita utilizzando il seguente flusso di lavoro:",
+
+"arcgis_1": "Apri Aprire ArcGIS Pro e passare alla scheda Inserisci.",
+"arcgis_2": "Nel gruppo Progetto, selezionare Connessioni.",
+"arcgis_3": "Selezionare Server → Nuovo server API OGC.",
+"arcgis_4": "Nella finestra di dialogo, immettere il seguente indirizzo in URL server: 'https://rast-monitor.de/ogcapi'",
+"arcgis_5": "Fare clic su OK per stabilire la connessione.",
+"arcgis_6": "Nel riquadro Catalogo, in Progetto → Server, aprire la connessione API OGC appena creata.",
+"arcgis_7": "Espandere la connessione per visualizzare i layer di feature disponibili.",
+"arcgis_8": "Selezionare il layer desiderato e fare clic con il pulsante destro del mouse per Aggiungi alla mappa corrente o Aggiungi a una nuova mappa.",
+"apiUsageArcgis2": "Il layer selezionato è ora visualizzato sulla mappa. È possibile effettuare ulteriori impostazioni tramite le proprietà del layer e, ad esempio, limitare il numero massimo di feature restituite. Il layer può essere utilizzato anche come servizio ArcGIS Online. È disponibile nel catalogo ArcGIS Online all'indirizzo https://map-nerd.maps.arcgis.com/home/item.html?id=980e0e9d681243e3bb5f0773ed64f7b1#overview.",
     "title": "Informazioni su RastMonitor",
     "what": "Cosa mostra la mappa?",
     "whatText1": "RastMonitor mostra l'occupazione attuale e storica delle aree di sosta per camion lungo le autostrade tedesche. L'occupazione è indicata con colori: dal verde (pochi posti occupati) al rosso scuro (sovraffollamento).",
