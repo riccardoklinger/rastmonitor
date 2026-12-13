@@ -384,6 +384,11 @@ gunzip -c /home/ricckli/backups/rastmonitor/2026-06-28.dump.gz | \
 
 The `pygeoapi` service exposes three OGC API Features collections at `https://rast-monitor.de/ogcapi/`.
 
+Collection requests return 10 items by default and accept a maximum `limit` of
+500 per request. Follow the response's `next` link to retrieve further pages.
+After changing this limit, rebuild and recreate the API service with
+`docker compose up -d --build --no-deps pygeoapi`.
+
 ### One-time DB migration (run after first deployment or upgrade)
 
 ```bash
@@ -527,7 +532,7 @@ no table/view deletion is required for rollback.
 ### Example queries
 
 ```bash
-# Get all live data (first 100 sites)
+# Get the first 10 live sites (the default page size)
 curl "https://rast-monitor.de/ogcapi/collections/parking_live/items?f=json"
 
 # 72h readings for a specific 30-minute window
