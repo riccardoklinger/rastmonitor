@@ -1,0 +1,228 @@
+"""Import a matching DATEX II XML and reconstructed roadworks GeoJSON snapshot."""
+
+import argparse
+import gzip
+import hashlib
+import json
+import logging
+import math
+import re
+import sys
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+from psycopg2.extras import Json, execute_values
+
+from db import get_connection
+from roadwork_validity import NS, UnsupportedValidity, compile_validity
+
+log = logging.getLogger(__name__)
+TAG = f"{{{NS}}}"
+
+
+def parse_driver_details(element):
+    details = {}
+    comment_keys = {"roadworksName": "public_name", "roadworksType": "public_type"}
+    for comment in element.findall(TAG + "generalPublicComment"):
+        kind = comment.findtext(f"{TAG}commentExtension/{TAG}commentExtended/{TAG}commentType2")
+        key = comment_keys.get(kind)
+        if not key:
+            continue
+        values = comment.findall(f"{TAG}comment/{TAG}values/{TAG}value")
+        values = [value for value in values if value.text and value.text.strip()]
+        if not values:
+            continue
+        value = next((value for value in values if value.get("lang") == "de"), values[0])
+        language = value.get("lang")
+        if key in details:
+            details[key] += "\n" + value.text.strip()
+            if details[f"{key}_language"] != language:
+                details[f"{key}_language"] = None
+        else:
+            details[key] = value.text.strip()
+            details[f"{key}_language"] = language
+
+    fields = {
+        "restricted_lanes": f"{TAG}impact/{TAG}numberOfLanesRestricted",
+        "original_lanes": f"{TAG}impact/{TAG}originalNumberOfLanes",
+    }
+    for key, path in fields.items():
+        value = element.findtext(path)
+        if value is not None and value.strip():
+            value = value.strip()
+            if not re.fullmatch(r"[+-]?[0-9]+", value) or not 0 <= int(value) <= 2147483647:
+                raise ValueError(f"Invalid {key}: {value}")
+            details[key] = int(value)
+    speed = element.findtext(f"{TAG}operatorActionExtension/{TAG}operatorActionExtended/{TAG}mainSpeedLimit")
+    if speed is not None and speed.strip():
+        try:
+            speed = float(speed)
+        except ValueError as exc:
+            raise ValueError(f"Invalid main_speed_limit: {speed}") from exc
+        if not math.isfinite(speed) or speed < 0:
+            raise ValueError(f"Invalid main_speed_limit: {speed}")
+        details["main_speed_limit"] = speed
+    return details
+
+
+def parse_source(path):
+    records = {}
+    situation = None
+    publication_time = None
+    publication_type = None
+    for event, element in ET.iterparse(path, events=("start", "end")):
+        if event == "start" and element.tag == TAG + "payloadPublication":
+            publication_type = element.get("{http://www.w3.org/2001/XMLSchema-instance}type", "").split(":")[-1]
+        elif event == "start" and element.tag == TAG + "situation":
+            situation = element.get("id")
+        elif event == "end" and element.tag == TAG + "publicationTime":
+            publication_time = element.text
+        elif event == "end" and element.tag == TAG + "situationRecord":
+            record_id = element.get("id")
+            if not situation or not record_id:
+                raise ValueError("A situation or record is missing its identifier")
+            key = (situation, record_id)
+            if key in records:
+                raise ValueError(f"Duplicate situation/record identifier: {key}")
+            try:
+                records[key] = {
+                    "validity": compile_validity(element.find(TAG + "validity")),
+                    "details": parse_driver_details(element),
+                }
+            except UnsupportedValidity as exc:
+                raise UnsupportedValidity(f"Cannot import {key}: {exc}") from exc
+            element.clear()
+        elif event == "end" and element.tag == TAG + "situation":
+            element.clear()
+            situation = None
+    if publication_type != "SituationPublication" or not publication_time or not records:
+        raise ValueError("Input is not a populated DATEX II SituationPublication")
+    return publication_time, records
+
+
+def file_hash(*paths):
+    digest = hashlib.sha256()
+    for path in paths:
+        digest.update(b"\0")
+        with Path(path).open("rb") as source:
+            while block := source.read(1024 * 1024):
+                digest.update(block)
+    return digest.hexdigest()
+
+
+def round_geometry(geometry):
+    """Round WGS 84 coordinates to six decimals without accepting collapsed lines."""
+    coordinates = geometry.get("coordinates")
+    if geometry.get("type") != "LineString" or not isinstance(coordinates, list) or len(coordinates) < 2:
+        raise ValueError("Roadwork geometry must be a LineString with at least two positions")
+    rounded = []
+    for position in coordinates:
+        if not isinstance(position, list) or len(position) != 2 or any(
+            isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value)
+            for value in position
+        ):
+            raise ValueError("Roadwork positions must contain two finite coordinates")
+        if not -180 <= position[0] <= 180 or not -90 <= position[1] <= 90:
+            raise ValueError("Roadwork position is outside WGS 84 bounds")
+        rounded.append([round(value, 6) for value in position])
+    if len({tuple(position) for position in rounded}) < 2:
+        raise ValueError("Roadwork line collapses at six-decimal precision")
+    return {"type": "LineString", "coordinates": rounded}
+
+
+def import_snapshot(conn, xml_path, geojson_path):
+    publication_time, records = parse_source(xml_path)
+    with Path(geojson_path).open(encoding="utf-8") as source:
+        collection = json.load(source)
+    if collection.get("type") != "FeatureCollection" or not collection.get("features"):
+        raise ValueError("GeoJSON must be a non-empty FeatureCollection")
+    fingerprint = file_hash(xml_path, geojson_path)
+    with Path(xml_path).open("rb") as source:
+        compressed_xml = gzip.compress(source.read())
+
+    with conn:
+        with conn.cursor() as cursor:
+            cursor.execute("""
+                INSERT INTO roadwork_snapshots
+                    (source_name, source_published_at, source_sha256, source_xml_gzip)
+                VALUES (%s, %s, %s, %s)
+                ON CONFLICT (source_sha256) DO NOTHING RETURNING id
+            """, (Path(xml_path).name, publication_time, fingerprint, compressed_xml))
+            result = cursor.fetchone()
+            if result is None:
+                cursor.execute("SELECT id FROM roadwork_snapshots WHERE source_sha256 = %s", (fingerprint,))
+                snapshot_id = cursor.fetchone()[0]
+                updated = execute_values(cursor, """
+                    UPDATE roadwork_records AS r SET details = v.details
+                    FROM (VALUES %s) AS v(snapshot_id, situation_id, record_id, details)
+                    WHERE r.snapshot_id = v.snapshot_id AND r.situation_id = v.situation_id AND r.record_id = v.record_id
+                    RETURNING r.record_id
+                """, [(snapshot_id, situation, record, Json(data["details"]))
+                      for (situation, record), data in records.items()],
+                    template="(%s,%s,%s,%s::jsonb)", page_size=500, fetch=True)
+                if len(updated) != len(records):
+                    raise ValueError("Existing snapshot records do not match the source XML")
+                log.info("The XML and GeoJSON have already been imported; refreshed %d records", len(updated))
+                return False
+            snapshot_id = result[0]
+            execute_values(
+                cursor,
+                "INSERT INTO roadwork_records (snapshot_id, situation_id, record_id, validity, details) VALUES %s",
+                [(snapshot_id, situation, record, Json(data["validity"]), Json(data["details"]))
+                 for (situation, record), data in records.items()],
+                page_size=500,
+            )
+            batch = []
+            count = 0
+            for feature in collection["features"]:
+                properties = feature.get("properties") or {}
+                geometry = feature.get("geometry") or {}
+                key = (properties.get("situation_id"), properties.get("record_id"))
+                if key not in records:
+                    raise ValueError(f"GeoJSON record is missing from source XML: {key}")
+                if feature.get("type") != "Feature":
+                    raise ValueError(f"Invalid roadwork feature for {key}")
+                try:
+                    geometry = round_geometry(geometry)
+                except ValueError as exc:
+                    raise ValueError(f"Invalid roadwork feature geometry for {key}: {exc}") from exc
+                batch.append((snapshot_id, *key, Json(properties), json.dumps(geometry, allow_nan=False)))
+                if len(batch) == 500:
+                    _insert_features(cursor, batch)
+                    count += len(batch)
+                    batch.clear()
+            if batch:
+                _insert_features(cursor, batch)
+                count += len(batch)
+            log.info("Imported %d source records and %d roadwork line features", len(records), count)
+    return True
+
+
+def _insert_features(cursor, batch):
+    execute_values(cursor, """
+        INSERT INTO roadwork_features (snapshot_id, situation_id, record_id, properties, geom)
+        SELECT v.snapshot_id, v.situation_id, v.record_id, v.properties,
+               ST_SetSRID(ST_GeomFromGeoJSON(v.geometry), 4326)
+        FROM (VALUES %s) AS v(snapshot_id, situation_id, record_id, properties, geometry)
+    """, batch, template="(%s,%s,%s,%s::jsonb,%s::text)")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--xml", required=True, help="DATEX II SituationPublication XML")
+    parser.add_argument("--geojson", required=True, help="GeoJSON reconstructed from the same XML")
+    args = parser.parse_args()
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s [import_roadworks] %(levelname)s %(message)s")
+    conn = get_connection()
+    try:
+        import_snapshot(conn, args.xml, args.geojson)
+    finally:
+        conn.close()
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, ValueError, ET.ParseError):
+        log.exception("Roadwork import failed; the previous snapshot was not replaced")
+        sys.exit(1)

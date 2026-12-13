@@ -26,6 +26,7 @@ out/
 
 # Local analysis reports and source data
 /report/
+/static/IAM/
 /routing/*.pbf
 /routing/*.tar.gz
 /routing/graphs/

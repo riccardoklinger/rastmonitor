@@ -9,6 +9,7 @@ services:
     volumes:
       - db_data:/var/lib/postgresql/data
       - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - ./db/migrate_add_roadworks.sql:/docker-entrypoint-initdb.d/z-roadworks.sql:ro
     ports:
       - "127.0.0.1:5433:5432"
     healthcheck:
@@ -71,9 +72,11 @@ services:
       DYNAMIC_ENDPOINT: ${DYNAMIC_ENDPOINT}
       CERT_FILE: /certs/client.p12
       P12_PASSWORD: ${P12_PASSWORD}
+      BISSTRA_GPKG: /data/bisstra/network.gpkg
     volumes:
       - ${CERT_P12}:/certs/client.p12:ro
       - exports:/exports
+      - bisstra_data:/data/bisstra
 
   pygeoapi:
     build: ./pygeoapi
@@ -89,7 +92,7 @@ services:
       PYGEOAPI_CONFIG: /pygeoapi/local.config.yml
       PYGEOAPI_OPENAPI: /pygeoapi/local.openapi.yml
     ports:
-      - "127.0.0.1:9000:80"
+      - "127.0.0.1:${PYGEOAPI_HOST_PORT:-9000}:80"
 
   web:
     build:
@@ -105,6 +108,7 @@ services:
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
       MARTIN_URL: http://martin:3000
+      OGC_API_URL: http://pygeoapi:80
       ORS_URL: ${ORS_URL:-http://ors:8082/ors}
       EXPORT_DIR: /exports
       DOWNLOAD_USERNAME: ${DOWNLOAD_USERNAME:-}
@@ -118,5 +122,6 @@ services:
 volumes:
   db_data:
   exports:
+  bisstra_data:
   ors_graphs:
   ors_logs:

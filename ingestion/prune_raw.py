@@ -3,6 +3,7 @@ Prune old data to keep storage bounded:
   - Raw parking_status rows older than 72 hours
   - Daily aggregates older than 6 months
   - Page view counts older than 365 days
+  - Roadwork snapshots older than 90 days, keeping the latest snapshot
 
 Runs at 02:30 daily — after aggregate_daily.py has processed yesterday's raw rows.
 """
@@ -41,6 +42,15 @@ def prune(conn):
                 WHERE day < CURRENT_DATE - INTERVAL '365 days'
             """)
             log.info("Deleted %d page_view rows older than 365 days.", cur.rowcount)
+
+            cur.execute("SELECT to_regclass('public.roadwork_snapshots')")
+            if cur.fetchone()[0] is not None:
+                cur.execute("""
+                    DELETE FROM roadwork_snapshots
+                    WHERE imported_at < now() - INTERVAL '90 days'
+                      AND id <> (SELECT id FROM roadwork_snapshots ORDER BY imported_at DESC, id DESC LIMIT 1)
+                """)
+                log.info("Deleted %d roadwork snapshots older than 90 days.", cur.rowcount)
 
 
 def main():

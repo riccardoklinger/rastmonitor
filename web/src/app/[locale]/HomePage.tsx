@@ -390,7 +390,7 @@ export default function Home() {
           </div>
         </div>
 
-        <details name="map-tools" className="pointer-events-auto relative mt-[39px]">
+        <details name="map-tools" className="pointer-events-auto relative mt-[78px]">
           <summary aria-label={t('legend')} title={t('legend')} className="map-toolbar-button">
             <List size={18} aria-hidden="true" />
           </summary>

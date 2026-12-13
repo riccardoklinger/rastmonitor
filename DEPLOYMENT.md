@@ -49,6 +49,7 @@ Fill in all values:
 | `CERT_P12` | **Absolute path** to your `.p12` file on the server |
 | `P12_PASSWORD` | Password for the `.p12` file |
 | `MARTIN_URL` | Leave as `http://martin:3000` (internal Docker network) |
+| `PYGEOAPI_HOST_PORT` | Optional host port for the OGC API (default `9000`) |
 
 > Leave `NEXT_PUBLIC_MAP_STYLE` unset to use **BKG Grau** by default. To use the
 > self-hosted Martin tile server instead, set it to `/api/map-style`.
@@ -68,6 +69,63 @@ CERT_P12=/home/user/certs/certificate.p12
 ```
 
 ---
+
+### Roadworks (work in progress)
+
+The BISSTRA reference network refresh is scheduled daily at 04:30 container time in the
+ingestion container and saved in the `bisstra_data` volume. Downloads are
+validated before replacing the previous GeoPackage; failures are logged in
+`/var/log/cron.log`. The network data is supplied by BASt under CC BY 4.0.
+
+The branch includes a manual import of a matching DATEX II XML and reconstructed
+GeoJSON, the `roadworks_current` OGC collection, and an optional map layer.
+The source XML is retained compressed for 90 days; pruning retains the latest
+snapshot even if it is older, so failed updates do not erase the last feed.
+The API selects currently valid records at request time and marks sources older
+than 24 hours as stale. The map refreshes every five minutes. Lines represent
+unverified carriageway candidates (or a centreline fallback), not confirmed
+affected carriageways. Coordinates are rounded to six decimal places on import;
+the original XML and GeoJSON files are not changed. Rounding does not change
+PostGIS's double-precision storage format.
+
+On an existing database, apply the migration before starting the updated API,
+web and ingestion images:
+
+```bash
+docker compose exec -T db sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < db/migrate_add_roadworks.sql
+docker compose up -d --build --no-deps ingestion pygeoapi web
+```
+
+For a manual sample import, mount the matching files read-only into a one-off
+ingestion container (replace both paths):
+
+```bash
+docker compose run --rm --no-deps \
+  -v /absolute/path/to/sample.xml:/input/sample.xml:ro \
+  -v /absolute/path/to/sample.geojson:/input/sample.geojson:ro \
+  ingestion python3 /app/import_roadworks.py \
+  --xml /input/sample.xml --geojson /input/sample.geojson
+```
+
+The database service must already be running. Reimporting the same pair refreshes
+the public descriptions and restriction details without creating a new snapshot
+or changing its geometries. Do this after applying the migration to populate
+those details for an existing import. An invalid or mismatched feature aborts
+the transaction and preserves the previous snapshot. Records without a
+reconstructed geometry cannot appear on the map. Clicking a roadwork line opens
+its details; overlapping records can be browsed in the popup. Public descriptions
+remain in their source language and can be expanded from the collapsed report
+text. A restricted lane is not necessarily closed,
+and the count alone does not identify which lane is affected. The main speed
+limit can vary within the roadworks. The displayed dates represent the overall
+validity interval, not necessarily continuous work. Fresh
+databases initialize the roadworks schema automatically.
+
+Automatic roadwork fetching and regeneration from the refreshed BISSTRA network
+are **not implemented**: the subscription endpoint, authentication and
+snapshot/delta semantics have not yet been provided. The daily BISSTRA job only
+refreshes the reference file; it does not refresh roadwork geometries. This
+branch remains a work in progress and has not been deployed.
 
 ### Filter-link statistics
 

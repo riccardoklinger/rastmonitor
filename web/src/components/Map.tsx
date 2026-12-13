@@ -4,11 +4,12 @@ import { useCallback, useEffect, useRef, useState, useImperativeHandle, forwardR
 import { createRoot } from 'react-dom/client'
 import maplibregl from 'maplibre-gl'
 import { useLocale, useTranslations } from 'next-intl'
-import { ChevronDown, ChevronUp, Layers, Navigation, Radar } from 'lucide-react'
+import { ChevronDown, ChevronUp, Construction, Layers, Navigation, Radar } from 'lucide-react'
 import { Link } from '@/i18n/navigation'
 import { applyFilters, zoomToFilteredSites, zoomToHighlightedSite } from '@/lib/map-filters'
 import { buildDirectionsUrl, type MapProvider } from '@/lib/map-directions'
 import { buildParkingStar, summarizeParkingAvailability, STAR_MINUTES, STAR_RADIUS_KM, type ParkingIsochrone } from '@/lib/parking-star'
+import { formatRoadworkDate } from '@/lib/roadwork-date'
 
 // Colour scale by occupancy_pct
 // coalesce maps null/missing → -1, which falls into the grey bucket below 0.
@@ -25,6 +26,19 @@ const OCCUPANCY_COLOR: any = [
 ]
 const STAR_COLORS = ['#9ca3af', '#22c55e', '#eab308', '#f97316', '#ef4444', '#7f1d1d']
 const STAR_LINE_LAYER_IDS = STAR_COLORS.map(color => `parking-star-lines-${color.slice(1)}`)
+type RoadworkFeature = GeoJSON.Feature<GeoJSON.LineString, { source_published_at?: string | null }>
+
+function isRoadworkPage(value: unknown): value is GeoJSON.FeatureCollection<GeoJSON.LineString, { source_published_at?: string | null }> {
+  if (!value || typeof value !== 'object' || !('type' in value) || value.type !== 'FeatureCollection' || !('features' in value) || !Array.isArray(value.features)) return false
+  return value.features.every((feature: unknown) =>
+    typeof feature === 'object' && feature !== null &&
+    'type' in feature && feature.type === 'Feature' &&
+    'geometry' in feature && typeof feature.geometry === 'object' && feature.geometry !== null &&
+    'type' in feature.geometry && feature.geometry.type === 'LineString' &&
+    'coordinates' in feature.geometry && Array.isArray(feature.geometry.coordinates) &&
+    'properties' in feature && typeof feature.properties === 'object' && feature.properties !== null
+  )
+}
 const BASEMAP_MESSAGE_KEYS: Record<string, string> = {
   default: 'standard',
   color: 'color',
@@ -194,6 +208,151 @@ interface PopupLabels {
   free: string
 }
 
+interface RoadworkPopupLabels {
+  title: string
+  description: string
+  workType: string
+  restrictedLanes: string
+  originalLanes: string
+  speed: string
+  speedHint: string
+  period: string
+  intermittent: string
+  record: string
+  candidate: string
+  centreline: string
+  stale: string
+  published: (date: string) => string
+  previous: string
+  next: string
+  count: (index: number, total: number) => string
+}
+
+function showRoadworkPopup(
+  map: maplibregl.Map,
+  lngLat: maplibregl.LngLatLike,
+  records: Record<string, unknown>[],
+  labels: RoadworkPopupLabels,
+  locale: string,
+) {
+  const text = (value: unknown) => typeof value === 'string' ? value.trim() : ''
+  const container = document.createElement('div')
+  container.className = 'max-h-[50dvh] min-w-52 overflow-y-auto pr-2 text-xs text-gray-700'
+  container.tabIndex = 0
+  container.setAttribute('role', 'region')
+  container.setAttribute('aria-label', labels.title)
+  let index = 0
+  const render = (focus?: 'previous' | 'next') => {
+    const properties = records[index]
+    container.replaceChildren()
+    const heading = document.createElement('strong')
+    heading.className = 'block pr-2 text-sm font-semibold text-gray-900'
+    heading.textContent = text(properties.road_name) || text(properties.road) || labels.title
+    container.appendChild(heading)
+
+    const addLine = (value: string, className = 'mt-1') => {
+      const line = document.createElement('p')
+      line.className = className
+      line.textContent = value
+      container.appendChild(line)
+    }
+    const addField = (label: string, value: string, className = 'mt-1', hint?: string) => {
+      const line = document.createElement('p')
+      line.className = className
+      const name = document.createElement('strong')
+      name.textContent = `${label}:`
+      line.append(name, document.createTextNode(` ${value}`))
+      if (hint) {
+        line.title = hint
+        line.setAttribute('aria-label', `${hint}: ${value}`)
+      }
+      container.appendChild(line)
+    }
+    const description = text(properties.public_name)
+    const descriptionLanguage = text(properties.public_name_language)
+    if (description) {
+      const details = document.createElement('details')
+      details.className = 'mt-1'
+      const summary = document.createElement('summary')
+      summary.className = 'min-h-11 cursor-pointer py-3 font-bold text-blue-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600'
+      summary.textContent = `${labels.description}${descriptionLanguage ? ` (${descriptionLanguage})` : ''}`
+      const content = document.createElement('p')
+      content.className = 'whitespace-pre-line'
+      content.textContent = description
+      if (descriptionLanguage) content.lang = descriptionLanguage
+      details.append(summary, content)
+      container.appendChild(details)
+    }
+    const workType = text(properties.public_type)
+    const workTypeLanguage = text(properties.public_type_language)
+    if (workType) addField(`${labels.workType}${workTypeLanguage ? ` (${workTypeLanguage})` : ''}`, workType, 'mt-1 whitespace-pre-line')
+    const restrictedLanes = properties.restricted_lanes
+    const originalLanes = properties.original_lanes
+    if (typeof restrictedLanes === 'number' && Number.isFinite(restrictedLanes)) {
+      addField(labels.restrictedLanes, `${restrictedLanes.toLocaleString(locale)}${
+        typeof originalLanes === 'number' && Number.isFinite(originalLanes)
+          ? ` / ${originalLanes.toLocaleString(locale)} (${labels.originalLanes})` : ''
+      }`)
+    }
+    const speed = properties.main_speed_limit
+    if (typeof speed === 'number' && Number.isFinite(speed)) addField(labels.speed, `${speed.toLocaleString(locale)} km/h`, 'mt-1', labels.speedHint)
+    const start = text(properties.start_time)
+    const end = text(properties.end_time)
+    if (start || end) addField(labels.period, `${formatRoadworkDate(start)} - ${formatRoadworkDate(end)}`)
+    if (properties.intermittent === true || properties.intermittent === 'true') addLine(labels.intermittent)
+    const record = text(properties.situation_id)
+    if (record) addField(labels.record, record)
+    addLine(text(properties.carriageway_status) === 'centreline_fallback' ? labels.centreline : labels.candidate, 'mt-2 text-amber-800')
+    const published = text(properties.source_published_at)
+    if (published) {
+      const date = formatTs(published, locale)
+      const publishedText = labels.published(date)
+      const dateIndex = publishedText.indexOf(date)
+      if (dateIndex < 0) {
+        console.error('Roadwork publication label does not contain its date')
+        addLine(publishedText)
+      } else {
+        const line = document.createElement('p')
+        line.className = 'mt-1'
+        const name = document.createElement('strong')
+        name.textContent = publishedText.slice(0, dateIndex)
+        line.append(name, document.createTextNode(publishedText.slice(dateIndex)))
+        container.appendChild(line)
+      }
+      if (Date.now() - Date.parse(published) > 24 * 60 * 60 * 1000) addLine(labels.stale, 'mt-1 font-semibold text-amber-800')
+    }
+    if (records.length > 1) {
+      const navigation = document.createElement('div')
+      navigation.className = 'mt-2 flex items-center justify-between gap-2 border-t border-gray-200 pt-1'
+      const previous = document.createElement('button')
+      previous.type = 'button'
+      previous.className = 'flex h-11 w-11 shrink-0 items-center justify-center rounded text-2xl leading-none text-blue-700 hover:bg-blue-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 disabled:text-gray-400 disabled:hover:bg-transparent'
+      previous.textContent = '‹'
+      previous.setAttribute('aria-label', labels.previous)
+      previous.disabled = index === 0
+      previous.onclick = () => { index--; render('previous') }
+      const count = document.createElement('span')
+      count.textContent = labels.count(index + 1, records.length)
+      const next = document.createElement('button')
+      next.type = 'button'
+      next.className = 'flex h-11 w-11 shrink-0 items-center justify-center rounded text-2xl leading-none text-blue-700 hover:bg-blue-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 disabled:text-gray-400 disabled:hover:bg-transparent'
+      next.textContent = '›'
+      next.setAttribute('aria-label', labels.next)
+      next.disabled = index === records.length - 1
+      next.onclick = () => { index++; render('next') }
+      navigation.append(previous, count, next)
+      container.appendChild(navigation)
+      if (focus) (focus === 'previous' ? (previous.disabled ? next : previous) : (next.disabled ? previous : next)).focus()
+    }
+  }
+  render()
+
+  return new maplibregl.Popup({ closeButton: true, maxWidth: '300px', offset: 8, className: 'roadwork-map-popup' })
+    .setLngLat(lngLat)
+    .setDOMContent(container)
+    .addTo(map)
+}
+
 function buildPopupHtml(
   props: SiteProperties,
   metricLabel: string,
@@ -337,6 +496,7 @@ const Map = forwardRef<MapHandle, MapProps>(function Map(
   const containerRef    = useRef<HTMLDivElement>(null)
   const mapRef          = useRef<maplibregl.Map | null>(null)
   const popupRef        = useRef<maplibregl.Popup | null>(null)
+  const roadworkPopupRef = useRef<maplibregl.Popup | null>(null)
   const dataUrlRef      = useRef(dataUrl)
   const metricLabelRef  = useRef(metricLabel)
   const localeRef = useRef(locale)
@@ -346,6 +506,25 @@ const Map = forwardRef<MapHandle, MapProps>(function Map(
     tolerated: t('tolerated'),
     total: t('total'),
     free: t('free'),
+  })
+  const roadworkPopupLabelsRef = useRef<RoadworkPopupLabels>({
+    title: t('roadworks'),
+    description: t('roadworksDescription'),
+    workType: t('roadworksWorkType'),
+    restrictedLanes: t('roadworksRestrictedLanes'),
+    originalLanes: t('roadworksOriginalLanes'),
+    speed: t('roadworksSpeed'),
+    speedHint: t('roadworksSpeedHint'),
+    period: t('roadworksPeriod'),
+    intermittent: t('roadworksIntermittent'),
+    record: t('roadworksRecord'),
+    candidate: t('roadworksCandidate'),
+    centreline: t('roadworksCentreline'),
+    stale: t('roadworksStale'),
+    published: date => t('roadworksPublished', { date }),
+    previous: t('roadworksPrevious'),
+    next: t('roadworksNext'),
+    count: (index, total) => t('roadworksCount', { index, total }),
   })
   const mapMessagesRef = useRef({
     routingUnavailable: t('routingUnavailable'),
@@ -363,6 +542,12 @@ const Map = forwardRef<MapHandle, MapProps>(function Map(
   const basemapMenuRef  = useRef<HTMLDetailsElement>(null)
   const [basemapMenuOpen, setBasemapMenuOpen] = useState(false)
   const [loading, setLoading] = useState(true)
+  const [roadworksEnabled, setRoadworksEnabled] = useState(false)
+  const [roadworksError, setRoadworksError] = useState(false)
+  const [roadworksLoading, setRoadworksLoading] = useState(false)
+  const [roadworksPublished, setRoadworksPublished] = useState<string | null>(null)
+  const roadworksEnabledRef = useRef(false)
+  const roadworksDataRef = useRef<GeoJSON.FeatureCollection<GeoJSON.LineString>>({ type: 'FeatureCollection', features: [] })
   const [basemapId, setBasemapId] = useState(LOCAL_BASEMAP.id)
   const [basemapConsent, setBasemapConsent] = useState<boolean | null>(null)
   const [showBasemapConsent, setShowBasemapConsent] = useState(false)
@@ -428,6 +613,25 @@ const Map = forwardRef<MapHandle, MapProps>(function Map(
       tolerated: t('tolerated'),
       total: t('total'),
       free: t('free'),
+    }
+    roadworkPopupLabelsRef.current = {
+      title: t('roadworks'),
+      description: t('roadworksDescription'),
+      workType: t('roadworksWorkType'),
+      restrictedLanes: t('roadworksRestrictedLanes'),
+      originalLanes: t('roadworksOriginalLanes'),
+      speed: t('roadworksSpeed'),
+      speedHint: t('roadworksSpeedHint'),
+      period: t('roadworksPeriod'),
+      intermittent: t('roadworksIntermittent'),
+      record: t('roadworksRecord'),
+      candidate: t('roadworksCandidate'),
+      centreline: t('roadworksCentreline'),
+      stale: t('roadworksStale'),
+      published: date => t('roadworksPublished', { date }),
+      previous: t('roadworksPrevious'),
+      next: t('roadworksNext'),
+      count: (index, total) => t('roadworksCount', { index, total }),
     }
     mapMessagesRef.current = {
       routingUnavailable: t('routingUnavailable'),
@@ -705,6 +909,16 @@ const Map = forwardRef<MapHandle, MapProps>(function Map(
 
     map.on('style.load', () => {
       setLoading(true)
+      map.addSource('roadworks', {
+        type: 'geojson',
+        data: roadworksDataRef.current,
+        attribution: 'Straßennetz: © BASt · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>',
+      })
+      map.addLayer({
+        id: 'roadworks-lines', type: 'line', source: 'roadworks',
+        layout: { visibility: roadworksEnabledRef.current ? 'visible' : 'none', 'line-cap': 'round', 'line-join': 'round' },
+        paint: { 'line-color': '#c2410c', 'line-width': ['interpolate', ['linear'], ['zoom'], 5, 1.5, 12, 4], 'line-dasharray': [2, 1] },
+      })
       map.addSource('parking', {
         type: 'geojson',
         data: dataUrlRef.current,
@@ -808,6 +1022,39 @@ const Map = forwardRef<MapHandle, MapProps>(function Map(
       map.getCanvas().style.cursor = starActiveRef.current ? 'crosshair' : ''
     })
 
+    map.on('mouseenter', 'roadworks-lines', () => {
+      if (!starActiveRef.current) map.getCanvas().style.cursor = 'pointer'
+    })
+    map.on('mouseleave', 'roadworks-lines', () => {
+      map.getCanvas().style.cursor = starActiveRef.current ? 'crosshair' : ''
+    })
+    map.on('click', 'roadworks-lines', event => {
+      if (starActiveRef.current) return
+      const parkingLayers = ['parking-circles', 'parking-circles-dim']
+        .filter(id => map.getLayer(id) && map.getLayoutProperty(id, 'visibility') !== 'none')
+      if (parkingLayers.length && map.queryRenderedFeatures(event.point, { layers: parkingLayers }).length) return
+      const records: Record<string, unknown>[] = []
+      const seen = new Set<string>()
+      for (const feature of event.features ?? []) {
+        if (!feature.properties) continue
+        const props = feature.properties
+        const key = JSON.stringify([props.situation_id, props.record_id, props.carriageway_status])
+        if (!seen.has(key)) {
+          seen.add(key)
+          records.push(props)
+        }
+      }
+      if (!records.length) return
+      replacePopup(() => {
+        const popup = showRoadworkPopup(map, event.lngLat, records, roadworkPopupLabelsRef.current, localeRef.current)
+        roadworkPopupRef.current = popup
+        popup.on('close', () => {
+          if (roadworkPopupRef.current === popup) roadworkPopupRef.current = null
+        })
+        return popup
+      })
+    })
+
     map.on('click', event => {
       if (starActiveRef.current) {
         const interactiveLayers = [
@@ -864,6 +1111,57 @@ const Map = forwardRef<MapHandle, MapProps>(function Map(
   }, [onSiteSelect, fitPendingFilters])
 
   useEffect(() => {
+    roadworksEnabledRef.current = roadworksEnabled
+    if (!roadworksEnabled) roadworkPopupRef.current?.remove()
+    const map = mapRef.current
+    if (map?.getLayer('roadworks-lines')) {
+      map.setLayoutProperty('roadworks-lines', 'visibility', roadworksEnabled ? 'visible' : 'none')
+    }
+    if (!roadworksEnabled) return
+
+    let active = true
+    let controller: AbortController | null = null
+    const refresh = async () => {
+      controller?.abort()
+      controller = new AbortController()
+      const signal = controller.signal
+      setRoadworksLoading(true)
+      try {
+        const features: RoadworkFeature[] = []
+        let count = 0
+        do {
+          const response = await fetch(`/api/roadworks?offset=${features.length}`, { signal, cache: 'no-store' })
+          if (!response.ok) throw new Error(`Roadworks request failed (${response.status})`)
+          const page: unknown = await response.json()
+          if (!isRoadworkPage(page)) throw new Error('Invalid roadworks response')
+          count = page.features.length
+          features.push(...page.features)
+        } while (count === 10000)
+        if (!active || signal.aborted) return
+        const data: GeoJSON.FeatureCollection<GeoJSON.LineString> = { type: 'FeatureCollection', features }
+        roadworksDataRef.current = data
+        const source = mapRef.current?.getSource('roadworks') as maplibregl.GeoJSONSource | undefined
+        source?.setData(data)
+        setRoadworksPublished(features[0]?.properties.source_published_at ?? null)
+        setRoadworksError(false)
+      } catch (error) {
+        if (!active || signal.aborted) return
+        console.error('Could not load roadworks:', error)
+        setRoadworksError(true)
+      } finally {
+        if (active && !signal.aborted) setRoadworksLoading(false)
+      }
+    }
+    void refresh()
+    const interval = setInterval(() => { void refresh() }, 5 * 60 * 1000)
+    return () => {
+      active = false
+      controller?.abort()
+      clearInterval(interval)
+    }
+  }, [roadworksEnabled])
+
+  useEffect(() => {
     let stored: string | null = null
     try {
       stored = document.cookie.split(';').map(cookie => cookie.trim()).find(cookie => cookie.startsWith(`${BASEMAP_CONSENT_KEY}=`))?.slice(BASEMAP_CONSENT_KEY.length + 1) ?? null
@@ -897,6 +1195,31 @@ const Map = forwardRef<MapHandle, MapProps>(function Map(
             <button type="button" onClick={() => chooseBasemapConsent(false)} className="min-h-11 rounded border border-gray-300 px-3 py-2 text-xs font-medium text-gray-700 hover:bg-gray-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600">{t('continueWithoutMap')}</button>
           </div>
         </section>
+      )}
+      <button
+        type="button"
+        aria-label={t('roadworks')}
+        title={t('roadworks')}
+        aria-pressed={roadworksEnabled}
+        data-active={roadworksEnabled}
+        className="map-toolbar-button absolute top-[244px] right-[10px] z-20"
+        onClick={() => setRoadworksEnabled(enabled => !enabled)}
+      >
+        <Construction size={18} aria-hidden="true" />
+      </button>
+      {roadworksEnabled && (
+        <div role="status" className="absolute top-[244px] right-[49px] z-20 w-64 max-w-[calc(100vw-59px)] rounded bg-white/95 p-3 text-xs text-gray-700 shadow">
+          <strong>{t('roadworks')}</strong>
+          <p className="mt-1">{t('roadworksCandidates')}</p>
+          {roadworksPublished
+            ? <p className="mt-1">{t('roadworksPublished', { date: formatTs(roadworksPublished, locale) })}</p>
+            : <p className="mt-1">{t('roadworksNoDate')}</p>}
+          {roadworksPublished && Date.now() - Date.parse(roadworksPublished) > 24 * 60 * 60 * 1000 && (
+            <p className="mt-1 font-semibold text-amber-800">{t('roadworksStale')}</p>
+          )}
+          {roadworksLoading && <p className="mt-1">{t('loading')}</p>}
+          {roadworksError && <p className="mt-1 font-semibold text-red-700">{t('roadworksError')}</p>}
+        </div>
       )}
       <button
         type="button"

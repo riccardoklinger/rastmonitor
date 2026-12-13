@@ -11,7 +11,11 @@ body {
 }
 
 .maplibregl-ctrl-top-right {
-  top: calc(7 * 39px);
+  top: calc(8 * 39px);
+}
+
+.roadwork-map-popup {
+  z-index: 21;
 }
 
 .map-toolbar-button {
@@ -53,28 +57,33 @@ details[open] > .map-toolbar-button,
   outline-offset: 2px;
 }
 
-.site-map-popup .maplibregl-popup-content {
+.site-map-popup .maplibregl-popup-content,
+.roadwork-map-popup .maplibregl-popup-content {
   padding-right: 48px;
 }
 
-.site-map-popup .maplibregl-popup-close-button {
+.site-map-popup .maplibregl-popup-close-button,
+.roadwork-map-popup .maplibregl-popup-close-button {
   width: 44px;
   height: 44px;
   font-size: 0;
   color: #9ca3af;
 }
 
-.site-map-popup .maplibregl-popup-close-button::after {
+.site-map-popup .maplibregl-popup-close-button::after,
+.roadwork-map-popup .maplibregl-popup-close-button::after {
   content: '\2715';
   font-size: 18px;
   line-height: 44px;
 }
 
-.site-map-popup .maplibregl-popup-close-button:hover {
+.site-map-popup .maplibregl-popup-close-button:hover,
+.roadwork-map-popup .maplibregl-popup-close-button:hover {
   color: #374151;
 }
 
-.site-map-popup .maplibregl-popup-close-button:focus-visible {
+.site-map-popup .maplibregl-popup-close-button:focus-visible,
+.roadwork-map-popup .maplibregl-popup-close-button:focus-visible {
   outline: 2px solid #2563eb;
   outline-offset: -2px;
 }
