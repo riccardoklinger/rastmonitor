@@ -1,7 +1,11 @@
+import json
+import tempfile
 import unittest
+from pathlib import Path
 from xml.etree import ElementTree
 
-from import_roadworks import parse_driver_details, round_geometry
+from enrich_roadworks import enrich
+from import_roadworks import load_enriched_snapshot, parse_driver_details, round_geometry, validate_feature
 from roadwork_validity import NS
 
 
@@ -64,6 +68,65 @@ class RoadworkGeometryTest(unittest.TestCase):
         for position in ([float("nan"), 52], [181, 52], [7, 52, 1], [True, 52]):
             with self.subTest(position=position), self.assertRaises(ValueError):
                 round_geometry({"type": "LineString", "coordinates": [[7, 52], position]})
+
+
+class EnrichedRoadworkTest(unittest.TestCase):
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.addCleanup(self.directory.cleanup)
+        root = Path(self.directory.name)
+        self.xml = root / "source.xml"
+        self.geojson = root / "source.geojson"
+        self.output = root / "enriched.geojson"
+        self.xml.write_text(f"""
+          <payloadPublication xmlns="{NS}" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                              xsi:type="SituationPublication">
+            <publicationTime>2026-12-13T12:00:00+01:00</publicationTime>
+            <situation id="s1"><situationRecord id="r1">
+              <validity><validityStatus>active</validityStatus></validity>
+              <impact><numberOfLanesRestricted>1</numberOfLanesRestricted></impact>
+            </situationRecord></situation>
+          </payloadPublication>
+        """, encoding="utf-8")
+        self.collection = {
+            "type": "FeatureCollection",
+            "features": [{
+                "type": "Feature",
+                "properties": {"situation_id": "s1", "record_id": "r1", "validity_status": "active"},
+                "geometry": {"type": "LineString", "coordinates": [[7, 52], [7.1, 52.1]]},
+            }],
+        }
+        self.geojson.write_text(json.dumps(self.collection), encoding="utf-8")
+
+    def test_enriched_file_contains_records_and_archived_source(self):
+        enrich(self.xml, self.geojson, self.output)
+        self.xml.unlink()
+        collection = json.loads(self.output.read_text(encoding="utf-8"))
+        name, published, records, compressed_xml = load_enriched_snapshot(collection)
+        self.assertEqual(name, "source.xml")
+        self.assertEqual(published, "2026-12-13T12:00:00+01:00")
+        self.assertEqual(records[("s1", "r1")]["details"]["restricted_lanes"], 1)
+        self.assertTrue(compressed_xml.startswith(b"\x1f\x8b"))
+        validate_feature(collection["features"][0], records, check_validity=True)
+
+    def test_rejects_mismatched_validity_and_tampered_records(self):
+        self.collection["features"][0]["properties"]["validity_status"] = "suspended"
+        self.geojson.write_text(json.dumps(self.collection), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "validity_status"):
+            enrich(self.xml, self.geojson, self.output)
+        self.assertFalse(self.output.exists())
+
+        self.collection["features"][0]["properties"]["validity_status"] = "active"
+        self.geojson.write_text(json.dumps(self.collection), encoding="utf-8")
+        enrich(self.xml, self.geojson, self.output)
+        collection = json.loads(self.output.read_text(encoding="utf-8"))
+        collection["roadwork_snapshot"]["records"][0]["details"]["restricted_lanes"] = 2
+        with self.assertRaisesRegex(ValueError, "do not match"):
+            load_enriched_snapshot(collection)
+
+    def test_plain_geojson_is_not_a_standalone_snapshot(self):
+        with self.assertRaisesRegex(ValueError, "not an enriched"):
+            load_enriched_snapshot(self.collection)
 
 
 if __name__ == "__main__":

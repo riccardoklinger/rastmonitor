@@ -78,7 +78,8 @@ validated before replacing the previous GeoPackage; failures are logged in
 `/var/log/cron.log`. The network data is supplied by BASt under CC BY 4.0.
 
 The branch includes a manual import of a matching DATEX II XML and reconstructed
-GeoJSON, the `roadworks_current` OGC collection, and an optional map layer.
+GeoJSON, or an enriched GeoJSON created from that pair, the `roadworks_current`
+OGC collection, and an optional map layer.
 The source XML is retained compressed for 90 days; pruning retains the latest
 snapshot even if it is older, so failed updates do not erase the last feed.
 The API selects currently valid records at request time and marks sources older
@@ -96,8 +97,35 @@ docker compose exec -T db sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d 
 docker compose up -d --build --no-deps ingestion pygeoapi web
 ```
 
-For a manual sample import, mount the matching files read-only into a one-off
-ingestion container (replace both paths):
+To prepare a standalone import file, provide the matching XML and reconstructed
+GeoJSON and an existing writable output directory. The output must not already
+exist. This step checks identifiers, validity fields and geometries, but cannot
+prove that every geometry came from that XML; use the original matching pair.
+The enriched GeoJSON contains all source records, including records without
+geometry, and the compressed original XML for the existing 90-day archive.
+Treat it as source data and transfer it securely.
+
+```bash
+docker compose run --rm --no-deps \
+  -v /absolute/path/to/sample.xml:/input/sample.xml:ro \
+  -v /absolute/path/to/sample.geojson:/input/sample.geojson:ro \
+  -v /absolute/path/to/output-directory:/output \
+  ingestion python3 /app/enrich_roadworks.py \
+  --xml /input/sample.xml --geojson /input/sample.geojson \
+  --output /output/roadworks-enriched.geojson
+```
+
+The resulting file can be transferred and imported on its own:
+
+```bash
+docker compose run --rm --no-deps \
+  -v /absolute/path/to/roadworks-enriched.geojson:/input/roadworks-enriched.geojson:ro \
+  ingestion python3 /app/import_roadworks.py \
+  --geojson /input/roadworks-enriched.geojson
+```
+
+Alternatively, for a manual sample import using the original pair, mount both
+files read-only into a one-off ingestion container (replace both paths):
 
 ```bash
 docker compose run --rm --no-deps \

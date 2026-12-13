@@ -1,14 +1,18 @@
-"""Import a matching DATEX II XML and reconstructed roadworks GeoJSON snapshot."""
+"""Import an enriched roadworks GeoJSON or a matching XML and GeoJSON snapshot."""
 
 import argparse
+import base64
+import binascii
 import gzip
 import hashlib
+import io
 import json
 import logging
 import math
 import re
 import sys
 import xml.etree.ElementTree as ET
+import zlib
 from pathlib import Path
 
 from psycopg2.extras import Json, execute_values
@@ -130,15 +134,76 @@ def round_geometry(geometry):
     return {"type": "LineString", "coordinates": rounded}
 
 
+def load_enriched_snapshot(collection):
+    snapshot = collection.get("roadwork_snapshot")
+    if not isinstance(snapshot, dict) or snapshot.get("version") != 1:
+        raise ValueError("GeoJSON is not an enriched roadworks snapshot; provide matching XML or enrich it first")
+    name = snapshot.get("source_name")
+    encoded = snapshot.get("source_xml_gzip")
+    entries = snapshot.get("records")
+    if not isinstance(name, str) or not name or not isinstance(encoded, str) or not isinstance(entries, list):
+        raise ValueError("Invalid enriched roadworks snapshot metadata")
+    try:
+        compressed_xml = base64.b64decode(encoded, validate=True)
+        source_xml = gzip.decompress(compressed_xml)
+    except (binascii.Error, ValueError, OSError, EOFError, zlib.error) as exc:
+        raise ValueError("Invalid compressed XML in enriched roadworks snapshot") from exc
+    publication_time, source_records = parse_source(io.BytesIO(source_xml))
+    if snapshot.get("source_published_at") != publication_time:
+        raise ValueError("Enriched publication time does not match the source XML")
+    records = {}
+    for entry in entries:
+        if not isinstance(entry, dict):
+            raise ValueError("Invalid enriched roadwork record")
+        situation = entry.get("situation_id")
+        record = entry.get("record_id")
+        if not isinstance(situation, str) or not situation or not isinstance(record, str) or not record:
+            raise ValueError("Invalid enriched roadwork record identifier")
+        key = (situation, record)
+        if key in records:
+            raise ValueError(f"Duplicate enriched roadwork record: {key}")
+        records[key] = {"validity": entry.get("validity"), "details": entry.get("details")}
+    if records != source_records:
+        raise ValueError("Enriched roadwork records do not match the source XML")
+    return name, publication_time, records, compressed_xml
+
+
+def validate_feature(feature, records, check_validity=False):
+    if not isinstance(feature, dict) or feature.get("type") != "Feature":
+        raise ValueError("Invalid roadwork feature")
+    properties = feature.get("properties")
+    geometry = feature.get("geometry")
+    if not isinstance(properties, dict) or not isinstance(geometry, dict):
+        raise ValueError("Invalid roadwork feature properties or geometry")
+    key = (properties.get("situation_id"), properties.get("record_id"))
+    if not all(isinstance(value, str) and value for value in key) or key not in records:
+        raise ValueError(f"GeoJSON record is missing from source XML: {key}")
+    if check_validity:
+        validity = records[key]["validity"]
+        for field, source_field in (("validity_status", "status"), ("start_time", "start"), ("end_time", "end")):
+            if field in properties and properties[field] != validity.get(source_field):
+                raise ValueError(f"GeoJSON {field} does not match source XML for {key}")
+    try:
+        geometry = round_geometry(geometry)
+    except ValueError as exc:
+        raise ValueError(f"Invalid roadwork feature geometry for {key}: {exc}") from exc
+    return key, properties, geometry
+
+
 def import_snapshot(conn, xml_path, geojson_path):
-    publication_time, records = parse_source(xml_path)
     with Path(geojson_path).open(encoding="utf-8") as source:
         collection = json.load(source)
-    if collection.get("type") != "FeatureCollection" or not collection.get("features"):
+    if not isinstance(collection, dict) or collection.get("type") != "FeatureCollection" or not isinstance(collection.get("features"), list) or not collection["features"]:
         raise ValueError("GeoJSON must be a non-empty FeatureCollection")
-    fingerprint = file_hash(xml_path, geojson_path)
-    with Path(xml_path).open("rb") as source:
-        compressed_xml = gzip.compress(source.read())
+    if xml_path is None:
+        source_name, publication_time, records, compressed_xml = load_enriched_snapshot(collection)
+        fingerprint = file_hash(geojson_path)
+    else:
+        publication_time, records = parse_source(xml_path)
+        source_name = Path(xml_path).name
+        fingerprint = file_hash(xml_path, geojson_path)
+        with Path(xml_path).open("rb") as source:
+            compressed_xml = gzip.compress(source.read())
 
     with conn:
         with conn.cursor() as cursor:
@@ -147,7 +212,7 @@ def import_snapshot(conn, xml_path, geojson_path):
                     (source_name, source_published_at, source_sha256, source_xml_gzip)
                 VALUES (%s, %s, %s, %s)
                 ON CONFLICT (source_sha256) DO NOTHING RETURNING id
-            """, (Path(xml_path).name, publication_time, fingerprint, compressed_xml))
+            """, (source_name, publication_time, fingerprint, compressed_xml))
             result = cursor.fetchone()
             if result is None:
                 cursor.execute("SELECT id FROM roadwork_snapshots WHERE source_sha256 = %s", (fingerprint,))
@@ -175,17 +240,7 @@ def import_snapshot(conn, xml_path, geojson_path):
             batch = []
             count = 0
             for feature in collection["features"]:
-                properties = feature.get("properties") or {}
-                geometry = feature.get("geometry") or {}
-                key = (properties.get("situation_id"), properties.get("record_id"))
-                if key not in records:
-                    raise ValueError(f"GeoJSON record is missing from source XML: {key}")
-                if feature.get("type") != "Feature":
-                    raise ValueError(f"Invalid roadwork feature for {key}")
-                try:
-                    geometry = round_geometry(geometry)
-                except ValueError as exc:
-                    raise ValueError(f"Invalid roadwork feature geometry for {key}: {exc}") from exc
+                key, properties, geometry = validate_feature(feature, records, check_validity=xml_path is None)
                 batch.append((snapshot_id, *key, Json(properties), json.dumps(geometry, allow_nan=False)))
                 if len(batch) == 500:
                     _insert_features(cursor, batch)
@@ -209,8 +264,8 @@ def _insert_features(cursor, batch):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--xml", required=True, help="DATEX II SituationPublication XML")
-    parser.add_argument("--geojson", required=True, help="GeoJSON reconstructed from the same XML")
+    parser.add_argument("--xml", help="DATEX II XML matching an unenriched GeoJSON")
+    parser.add_argument("--geojson", required=True, help="Enriched GeoJSON, or GeoJSON reconstructed from --xml")
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s [import_roadworks] %(levelname)s %(message)s")
     conn = get_connection()
