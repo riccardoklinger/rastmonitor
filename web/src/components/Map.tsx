@@ -10,6 +10,7 @@ import { applyFilters, zoomToFilteredSites, zoomToHighlightedSite } from '@/lib/
 import { buildDirectionsUrl, type MapProvider } from '@/lib/map-directions'
 import { buildParkingStar, summarizeParkingAvailability, STAR_MINUTES, STAR_RADIUS_KM, type ParkingIsochrone } from '@/lib/parking-star'
 import { formatRoadworkDate } from '@/lib/roadwork-date'
+import { findRoadworkFeature, type RoadworkFeature } from '@/lib/roadwork-selection'
 
 // Colour scale by occupancy_pct
 // coalesce maps null/missing → -1, which falls into the grey bucket below 0.
@@ -26,9 +27,7 @@ const OCCUPANCY_COLOR: any = [
 ]
 const STAR_COLORS = ['#9ca3af', '#22c55e', '#eab308', '#f97316', '#ef4444', '#7f1d1d']
 const STAR_LINE_LAYER_IDS = STAR_COLORS.map(color => `parking-star-lines-${color.slice(1)}`)
-type RoadworkFeature = GeoJSON.Feature<GeoJSON.LineString, { source_published_at?: string | null }>
-
-function isRoadworkPage(value: unknown): value is GeoJSON.FeatureCollection<GeoJSON.LineString, { source_published_at?: string | null }> {
+function isRoadworkPage(value: unknown): value is GeoJSON.FeatureCollection<GeoJSON.LineString, RoadworkFeature['properties']> {
   if (!value || typeof value !== 'object' || !('type' in value) || value.type !== 'FeatureCollection' || !('features' in value) || !Array.isArray(value.features)) return false
   return value.features.every((feature: unknown) =>
     typeof feature === 'object' && feature !== null &&
@@ -36,7 +35,8 @@ function isRoadworkPage(value: unknown): value is GeoJSON.FeatureCollection<GeoJ
     'geometry' in feature && typeof feature.geometry === 'object' && feature.geometry !== null &&
     'type' in feature.geometry && feature.geometry.type === 'LineString' &&
     'coordinates' in feature.geometry && Array.isArray(feature.geometry.coordinates) &&
-    'properties' in feature && typeof feature.properties === 'object' && feature.properties !== null
+    'properties' in feature && typeof feature.properties === 'object' && feature.properties !== null &&
+    'id' in feature.properties && (typeof feature.properties.id === 'string' || typeof feature.properties.id === 'number')
   )
 }
 const BASEMAP_MESSAGE_KEYS: Record<string, string> = {
@@ -230,12 +230,18 @@ interface RoadworkPopupLabels {
   count: (index: number, total: number) => string
 }
 
+interface RoadworkPopupRecord {
+  id: string
+  properties: Record<string, unknown>
+}
+
 function showRoadworkPopup(
   map: maplibregl.Map,
   lngLat: maplibregl.LngLatLike,
-  records: Record<string, unknown>[],
+  records: RoadworkPopupRecord[],
   labels: RoadworkPopupLabels,
   locale: string,
+  onSelect: (id: string) => void,
 ) {
   const text = (value: unknown) => typeof value === 'string' ? value.trim() : ''
   const container = document.createElement('div')
@@ -245,7 +251,8 @@ function showRoadworkPopup(
   container.setAttribute('aria-label', labels.title)
   let index = 0
   const render = (focus?: 'previous' | 'next') => {
-    const properties = records[index]
+    const { properties, id } = records[index]
+    onSelect(id)
     container.replaceChildren()
     const heading = document.createElement('strong')
     heading.className = 'block pr-2 text-sm font-semibold text-gray-900'
@@ -567,7 +574,9 @@ const Map = forwardRef<MapHandle, MapProps>(function Map(
   const [roadworksLoading, setRoadworksLoading] = useState(false)
   const [roadworksPublished, setRoadworksPublished] = useState<string | null>(null)
   const roadworksEnabledRef = useRef(false)
-  const roadworksDataRef = useRef<GeoJSON.FeatureCollection<GeoJSON.LineString>>({ type: 'FeatureCollection', features: [] })
+  const roadworksDataRef = useRef<GeoJSON.FeatureCollection<GeoJSON.LineString, RoadworkFeature['properties']>>({ type: 'FeatureCollection', features: [] })
+  const selectedRoadworkIdRef = useRef<string | null>(null)
+  const roadworkHighlightRef = useRef<GeoJSON.FeatureCollection<GeoJSON.LineString>>({ type: 'FeatureCollection', features: [] })
   const [basemapId, setBasemapId] = useState(LOCAL_BASEMAP.id)
   const [basemapConsent, setBasemapConsent] = useState<boolean | null>(null)
   const [showBasemapConsent, setShowBasemapConsent] = useState(false)
@@ -607,6 +616,13 @@ const Map = forwardRef<MapHandle, MapProps>(function Map(
     else setStarMinutes(value)
     setStarAdjusting(false)
   }
+  const selectRoadwork = useCallback((id: string | null) => {
+    selectedRoadworkIdRef.current = id
+    const feature = id === null ? undefined : findRoadworkFeature(roadworksDataRef.current.features, id)
+    roadworkHighlightRef.current = { type: 'FeatureCollection', features: feature ? [feature] : [] }
+    const source = mapRef.current?.getSource('roadwork-highlight') as maplibregl.GeoJSONSource | undefined
+    source?.setData(roadworkHighlightRef.current)
+  }, [])
   const replacePopup = useCallback((create: () => maplibregl.Popup) => {
     popupRef.current?.remove()
     const popup = create()
@@ -940,6 +956,17 @@ const Map = forwardRef<MapHandle, MapProps>(function Map(
         layout: { visibility: roadworksEnabledRef.current ? 'visible' : 'none', 'line-cap': 'round', 'line-join': 'round' },
         paint: { 'line-color': '#c2410c', 'line-width': ['interpolate', ['linear'], ['zoom'], 5, 1.5, 12, 4], 'line-dasharray': [2, 1] },
       })
+      map.addSource('roadwork-highlight', { type: 'geojson', data: roadworkHighlightRef.current })
+      map.addLayer({
+        id: 'roadwork-highlight-outline', type: 'line', source: 'roadwork-highlight',
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: { 'line-color': '#ffffff', 'line-width': ['interpolate', ['linear'], ['zoom'], 5, 6, 12, 10] },
+      })
+      map.addLayer({
+        id: 'roadwork-highlight-line', type: 'line', source: 'roadwork-highlight',
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: { 'line-color': '#1d4ed8', 'line-width': ['interpolate', ['linear'], ['zoom'], 5, 3, 12, 6] },
+      })
       map.addSource('parking', {
         type: 'geojson',
         data: dataUrlRef.current,
@@ -1054,23 +1081,30 @@ const Map = forwardRef<MapHandle, MapProps>(function Map(
       const parkingLayers = ['parking-circles', 'parking-circles-dim']
         .filter(id => map.getLayer(id) && map.getLayoutProperty(id, 'visibility') !== 'none')
       if (parkingLayers.length && map.queryRenderedFeatures(event.point, { layers: parkingLayers }).length) return
-      const records: Record<string, unknown>[] = []
+      const records: RoadworkPopupRecord[] = []
       const seen = new Set<string>()
       for (const feature of event.features ?? []) {
         if (!feature.properties) continue
         const props = feature.properties
+        if (typeof props.id !== 'string' && typeof props.id !== 'number') {
+          console.error('Roadwork feature is missing its ID')
+          continue
+        }
         const key = JSON.stringify([props.situation_id, props.record_id, props.carriageway_status])
         if (!seen.has(key)) {
           seen.add(key)
-          records.push(props)
+          records.push({ id: String(props.id), properties: props })
         }
       }
       if (!records.length) return
       replacePopup(() => {
-        const popup = showRoadworkPopup(map, event.lngLat, records, roadworkPopupLabelsRef.current, localeRef.current)
+        const popup = showRoadworkPopup(map, event.lngLat, records, roadworkPopupLabelsRef.current, localeRef.current, selectRoadwork)
         roadworkPopupRef.current = popup
         popup.on('close', () => {
-          if (roadworkPopupRef.current === popup) roadworkPopupRef.current = null
+          if (roadworkPopupRef.current === popup) {
+            roadworkPopupRef.current = null
+            selectRoadwork(null)
+          }
         })
         return popup
       })
@@ -1129,7 +1163,7 @@ const Map = forwardRef<MapHandle, MapProps>(function Map(
       map.remove()
       mapRef.current = null
     }
-  }, [onSiteSelect, fitPendingFilters])
+  }, [onSiteSelect, fitPendingFilters, selectRoadwork])
 
   useEffect(() => {
     roadworksEnabledRef.current = roadworksEnabled
@@ -1142,7 +1176,7 @@ const Map = forwardRef<MapHandle, MapProps>(function Map(
 
     let active = true
     let controller: AbortController | null = null
-    const empty: GeoJSON.FeatureCollection<GeoJSON.LineString> = { type: 'FeatureCollection', features: [] }
+    const empty: GeoJSON.FeatureCollection<GeoJSON.LineString, RoadworkFeature['properties']> = { type: 'FeatureCollection', features: [] }
     roadworksDataRef.current = empty
     const source = map?.getSource('roadworks') as maplibregl.GeoJSONSource | undefined
     source?.setData(empty)
@@ -1168,8 +1202,13 @@ const Map = forwardRef<MapHandle, MapProps>(function Map(
           features.push(...page.features)
         } while (count === 10000)
         if (!active || signal.aborted) return
-        const data: GeoJSON.FeatureCollection<GeoJSON.LineString> = { type: 'FeatureCollection', features }
+        const data: GeoJSON.FeatureCollection<GeoJSON.LineString, RoadworkFeature['properties']> = { type: 'FeatureCollection', features }
         roadworksDataRef.current = data
+        const selectedId = selectedRoadworkIdRef.current
+        if (selectedId !== null) {
+          if (findRoadworkFeature(features, selectedId)) selectRoadwork(selectedId)
+          else roadworkPopupRef.current?.remove()
+        }
         const source = mapRef.current?.getSource('roadworks') as maplibregl.GeoJSONSource | undefined
         source?.setData(data)
         setRoadworksPublished(features[0]?.properties.source_published_at ?? null)
@@ -1190,7 +1229,7 @@ const Map = forwardRef<MapHandle, MapProps>(function Map(
       clearTimeout(timeout)
       clearInterval(interval)
     }
-  }, [roadworksEnabled, roadworkDate, roadworkTime])
+  }, [roadworksEnabled, roadworkDate, roadworkTime, selectRoadwork])
 
   useEffect(() => {
     let stored: string | null = null

@@ -118,7 +118,8 @@ Bestehende Installationen benötigen die
 Die XSD-Schemata der DATEX-II-Daten liegen unter [`static/xsd/`](./static/xsd/).
 
 Die Symbolschaltflächen der Karte zeigen beim Darüberfahren kurze Hinweise in
-der gewählten Sprache.
+der gewählten Sprache. Ein angeklickter Baustellenabschnitt wird bis zum
+Schließen seines Popups hervorgehoben.
 
 ### Autobahnbaustellen: Datenverarbeitung
 
