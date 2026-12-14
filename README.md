@@ -117,6 +117,54 @@ Bestehende Installationen benötigen die
 
 Die XSD-Schemata der DATEX-II-Daten liegen unter [`static/xsd/`](./static/xsd/).
 
+Die Symbolschaltflächen der Karte zeigen beim Darüberfahren kurze Hinweise in
+der gewählten Sprache.
+
+### Autobahnbaustellen: Datenverarbeitung
+
+Der optionale Baustellen-Layer kombiniert vollständige DATEX-II-Meldungen aus
+der Mobilithek mit dem BISSTRA-Straßennetz der BASt:
+
+1. **Referenznetz:** Täglich um 04:30 Uhr lädt der Ingestion-Container das
+   BISSTRA-ZIP herunter, entpackt und prüft das GeoPackage. Nur ein gültiges
+   Netz ersetzt die vorherige Datei im Docker-Volume.
+2. **Meldungen:** Um 00:30 und 12:30 Uhr wird der vollständige
+   Baustellen-Datensatz über das konfigurierte Mobilithek-Abonnement mit dem
+   vorhandenen Client-Zertifikat abgerufen und geprüft.
+3. **Geometrien:** Die Ortsreferenzen aus dem XML werden anhand des aktuellen
+   BISSTRA-Netzes zu möglichen Linien rekonstruiert. Ein temporäres GeoJSON
+   ergänzt diese um die benötigten Meldungsdaten; nicht auflösbare Orte werden
+   protokolliert und können nicht auf der Karte erscheinen.
+4. **Import:** Das GeoJSON wird transaktional in PostgreSQL/PostGIS importiert.
+   Jeder erfolgreiche Import bildet einen Snapshot; unveränderte Meldungs- und
+   Geometrieversionen werden wiederverwendet. Der Delta-Mechanismus betrifft
+   die Speicherung, nicht die vollständige Lieferung der Mobilithek. Das
+   temporäre GeoJSON wird nach dem Lauf entfernt; das Quell-XML wird
+   komprimiert mit dem Snapshot gespeichert.
+5. **Bereitstellung und Aufbewahrung:** Die OGC-API liefert aktuell gültige
+   Baustellen für den optionalen Karten-Layer. Snapshots und Quell-XML werden
+   nach 90 Tagen bereinigt; der neueste Snapshot bleibt auch bei längerem
+   Ausfall erhalten. Nicht mehr referenzierte Versionen werden ebenfalls gelöscht.
+
+Alle Zeitangaben sind **Containerzeit**, nicht zwingend deutsche Ortszeit. Ein
+neues BISSTRA-Netz wirkt erst beim nächsten Abruf; bei einem Fehler bleibt der
+letzte erfolgreiche Snapshot erhalten. Mehr als 24 Stunden alte Quellen werden
+als veraltet gekennzeichnet. Die Linien sind unbestätigte Fahrbahn-Kandidaten
+oder Mittellinien und belegen nicht, welche Fahrbahn tatsächlich betroffen ist.
+In den historischen Ansichten filtert die Karte die **neueste Lieferung** nach
+dem Gesamtzeitraum: Im 72h-Modus zum gewählten Zeitpunkt, in der 90-Tage-Ansicht
+bei Überschneidung mit dem gewählten Kalendertag in Deutschland. Meldungen
+ohne Startzeit fehlen; eine fehlende Endzeit gilt als offen. Unterbrechungen
+innerhalb des Gesamtzeitraums werden dabei nicht berücksichtigt. Das Ergebnis
+ist keine vollständige historische Rekonstruktion: Inzwischen entfernte oder
+geänderte Meldungen können fehlen, und tatsächliche Arbeiten sind nicht belegt.
+
+Für den automatischen Abruf muss `ROADWORKS_ENDPOINT` in `.env` gesetzt sein.
+Vor dem Einsatz auf einer bestehenden Datenbank sind Backup, Migration und
+initialer BISSTRA-Abruf erforderlich. Die vollständigen Schritte und Hinweise
+zur Überwachung stehen in der [Deployment-Anleitung](./DEPLOYMENT.md#roadworks).
+Das BISSTRA-Netz wird von der BASt unter CC BY 4.0 bereitgestellt.
+
 ## Technischer Stack
 
 | Komponente | Technologie |

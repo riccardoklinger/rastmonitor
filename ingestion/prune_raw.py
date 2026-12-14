@@ -45,12 +45,23 @@ def prune(conn):
 
             cur.execute("SELECT to_regclass('public.roadwork_snapshots')")
             if cur.fetchone()[0] is not None:
+                cur.execute("SELECT pg_advisory_xact_lock(hashtext('roadworks-snapshot-storage'))")
                 cur.execute("""
                     DELETE FROM roadwork_snapshots
                     WHERE imported_at < now() - INTERVAL '90 days'
                       AND id <> (SELECT id FROM roadwork_snapshots ORDER BY imported_at DESC, id DESC LIMIT 1)
                 """)
                 log.info("Deleted %d roadwork snapshots older than 90 days.", cur.rowcount)
+                cur.execute("SELECT to_regclass('public.roadwork_record_versions')")
+                if cur.fetchone()[0] is not None:
+                    cur.execute("""
+                        DELETE FROM roadwork_record_versions v
+                        WHERE NOT EXISTS (
+                            SELECT 1 FROM roadwork_snapshot_versions sv
+                            WHERE sv.record_version_id = v.id
+                        )
+                    """)
+                    log.info("Deleted %d unreferenced roadwork record versions.", cur.rowcount)
 
 
 def main():

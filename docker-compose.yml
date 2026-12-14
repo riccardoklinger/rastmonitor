@@ -70,6 +70,7 @@ services:
       POSTGRES_PORT: 5432
       STATIC_ENDPOINT: ${STATIC_ENDPOINT}
       DYNAMIC_ENDPOINT: ${DYNAMIC_ENDPOINT}
+      ROADWORKS_ENDPOINT: ${ROADWORKS_ENDPOINT:-}
       CERT_FILE: /certs/client.p12
       P12_PASSWORD: ${P12_PASSWORD}
       BISSTRA_GPKG: /data/bisstra/network.gpkg

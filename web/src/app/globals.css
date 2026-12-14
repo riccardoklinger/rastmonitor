@@ -37,6 +37,10 @@ body {
   display: none;
 }
 
+.map-toolbar-button svg {
+  pointer-events: none;
+}
+
 .map-toolbar-button:hover {
   background-color: #f2f2f2;
 }

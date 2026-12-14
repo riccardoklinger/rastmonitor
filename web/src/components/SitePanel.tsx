@@ -169,7 +169,7 @@ export default function SitePanel({ site, onClose }: Props) {
             >
               {expanded ? '⊡' : '⛶'}
             </button>
-            <button onClick={onClose} className="text-gray-400 hover:text-gray-700 text-lg leading-none">✕</button>
+            <button onClick={onClose} title={t('close')} aria-label={t('close')} className="text-gray-400 hover:text-gray-700 text-lg leading-none">✕</button>
           </div>
         </div>
 

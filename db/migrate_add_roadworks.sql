@@ -34,6 +34,32 @@ CREATE INDEX IF NOT EXISTS roadwork_features_record_idx
 CREATE INDEX IF NOT EXISTS roadwork_features_geom_idx ON roadwork_features USING GIST (geom);
 CREATE INDEX IF NOT EXISTS roadwork_snapshots_imported_idx ON roadwork_snapshots (imported_at DESC, id DESC);
 
+CREATE TABLE IF NOT EXISTS roadwork_record_versions (
+    id BIGSERIAL PRIMARY KEY,
+    content_sha256 TEXT NOT NULL UNIQUE,
+    situation_id TEXT NOT NULL,
+    record_id TEXT NOT NULL,
+    validity JSONB NOT NULL,
+    details JSONB NOT NULL
+);
+CREATE TABLE IF NOT EXISTS roadwork_feature_versions (
+    id BIGSERIAL PRIMARY KEY,
+    record_version_id BIGINT NOT NULL REFERENCES roadwork_record_versions(id) ON DELETE CASCADE,
+    properties JSONB NOT NULL,
+    geom geometry(LineString, 4326) NOT NULL
+);
+CREATE INDEX IF NOT EXISTS roadwork_feature_versions_record_idx
+    ON roadwork_feature_versions (record_version_id);
+CREATE INDEX IF NOT EXISTS roadwork_feature_versions_geom_idx
+    ON roadwork_feature_versions USING GIST (geom);
+CREATE TABLE IF NOT EXISTS roadwork_snapshot_versions (
+    snapshot_id BIGINT NOT NULL REFERENCES roadwork_snapshots(id) ON DELETE CASCADE,
+    record_version_id BIGINT NOT NULL REFERENCES roadwork_record_versions(id) ON DELETE RESTRICT,
+    PRIMARY KEY (snapshot_id, record_version_id)
+);
+CREATE INDEX IF NOT EXISTS roadwork_snapshot_versions_record_idx
+    ON roadwork_snapshot_versions (record_version_id);
+
 CREATE OR REPLACE FUNCTION roadwork_period_active(period JSONB, instant TIMESTAMPTZ)
 RETURNS BOOLEAN LANGUAGE plpgsql STABLE AS $$
 DECLARE
@@ -122,30 +148,51 @@ BEGIN
 END;
 $$;
 
+CREATE OR REPLACE VIEW v_roadworks_latest AS
+SELECT q.id, q.situation_id, q.record_id,
+       q.properties->>'road' AS road,
+       q.properties->>'road_name' AS road_name,
+       q.properties->>'axis' AS axis,
+       q.properties->>'carriageway_status' AS carriageway_status,
+       q.properties->>'record_type' AS record_type,
+       q.properties->>'start_time' AS start_time,
+       q.properties->>'end_time' AS end_time,
+       q.source_published_at,
+       q.imported_at,
+       (now() - q.source_published_at > INTERVAL '24 hours') AS source_stale,
+       q.geom,
+       q.details->>'public_name' AS public_name,
+       q.details->>'public_name_language' AS public_name_language,
+       q.details->>'public_type' AS public_type,
+       q.details->>'public_type_language' AS public_type_language,
+       (q.details->>'restricted_lanes')::integer AS restricted_lanes,
+       (q.details->>'original_lanes')::integer AS original_lanes,
+       (q.details->>'main_speed_limit')::double precision AS main_speed_limit,
+       COALESCE(jsonb_array_length(q.validity->'valid') > 0 OR
+                jsonb_array_length(q.validity->'exceptions') > 0, FALSE) AS intermittent,
+       q.validity
+FROM (
+    SELECT f.id, f.situation_id, f.record_id, f.properties, f.geom,
+           r.details, r.validity, s.source_published_at, s.imported_at
+    FROM roadwork_features f
+    JOIN roadwork_records r USING (snapshot_id, situation_id, record_id)
+    JOIN roadwork_snapshots s ON s.id = f.snapshot_id
+    WHERE s.id = (SELECT id FROM roadwork_snapshots ORDER BY imported_at DESC, id DESC LIMIT 1)
+    UNION ALL
+    SELECT f.id, r.situation_id, r.record_id, f.properties, f.geom,
+           r.details, r.validity, s.source_published_at, s.imported_at
+    FROM roadwork_snapshot_versions sv
+    JOIN roadwork_snapshots s ON s.id = sv.snapshot_id
+    JOIN roadwork_record_versions r ON r.id = sv.record_version_id
+    JOIN roadwork_feature_versions f ON f.record_version_id = r.id
+    WHERE s.id = (SELECT id FROM roadwork_snapshots ORDER BY imported_at DESC, id DESC LIMIT 1)
+) q;
+
 CREATE OR REPLACE VIEW v_roadworks_current AS
-SELECT f.id, f.situation_id, f.record_id,
-       f.properties->>'road' AS road,
-       f.properties->>'road_name' AS road_name,
-       f.properties->>'axis' AS axis,
-       f.properties->>'carriageway_status' AS carriageway_status,
-       f.properties->>'record_type' AS record_type,
-       f.properties->>'start_time' AS start_time,
-       f.properties->>'end_time' AS end_time,
-       s.source_published_at,
-       s.imported_at,
-       (now() - s.source_published_at > INTERVAL '24 hours') AS source_stale,
-       f.geom,
-       r.details->>'public_name' AS public_name,
-       r.details->>'public_name_language' AS public_name_language,
-       r.details->>'public_type' AS public_type,
-       r.details->>'public_type_language' AS public_type_language,
-       (r.details->>'restricted_lanes')::integer AS restricted_lanes,
-       (r.details->>'original_lanes')::integer AS original_lanes,
-       (r.details->>'main_speed_limit')::double precision AS main_speed_limit,
-       COALESCE(jsonb_array_length(r.validity->'valid') > 0 OR
-                jsonb_array_length(r.validity->'exceptions') > 0, FALSE) AS intermittent
-FROM roadwork_features f
-JOIN roadwork_records r USING (snapshot_id, situation_id, record_id)
-JOIN roadwork_snapshots s ON s.id = f.snapshot_id
-WHERE s.id = (SELECT id FROM roadwork_snapshots ORDER BY imported_at DESC, id DESC LIMIT 1)
-  AND roadwork_is_active(r.validity, now());
+SELECT id, situation_id, record_id, road, road_name, axis, carriageway_status,
+       record_type, start_time, end_time, source_published_at, imported_at,
+       source_stale, geom, public_name, public_name_language, public_type,
+       public_type_language, restricted_lanes, original_lanes, main_speed_limit,
+       intermittent
+FROM v_roadworks_latest
+WHERE roadwork_is_active(validity, now());

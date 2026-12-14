@@ -13,6 +13,7 @@ import re
 import sys
 import xml.etree.ElementTree as ET
 import zlib
+from datetime import datetime
 from pathlib import Path
 
 from psycopg2.extras import Json, execute_values
@@ -190,6 +191,27 @@ def validate_feature(feature, records, check_validity=False):
     return key, properties, geometry
 
 
+def build_versions(collection, records, check_validity):
+    features_by_record = {key: [] for key in records}
+    for feature in collection["features"]:
+        key, properties, geometry = validate_feature(feature, records, check_validity=check_validity)
+        features_by_record[key].append((properties, geometry))
+    versions = []
+    for (situation, record), data in records.items():
+        features = features_by_record[(situation, record)]
+        serialized_features = sorted(
+            json.dumps([properties, geometry], sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
+            for properties, geometry in features
+        )
+        content = json.dumps(
+            [situation, record, data, serialized_features],
+            sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False,
+        )
+        digest = hashlib.sha256(content.encode("utf-8")).hexdigest()
+        versions.append((digest, situation, record, data, features))
+    return versions
+
+
 def import_snapshot(conn, xml_path, geojson_path):
     with Path(geojson_path).open(encoding="utf-8") as source:
         collection = json.load(source)
@@ -204,62 +226,98 @@ def import_snapshot(conn, xml_path, geojson_path):
         fingerprint = file_hash(xml_path, geojson_path)
         with Path(xml_path).open("rb") as source:
             compressed_xml = gzip.compress(source.read())
+    published_at = datetime.fromisoformat(publication_time.replace("Z", "+00:00"))
+    if published_at.utcoffset() is None:
+        raise ValueError("Source publication time has no timezone")
+    versions = build_versions(collection, records, check_validity=xml_path is None)
 
     with conn:
         with conn.cursor() as cursor:
+            cursor.execute("SELECT pg_advisory_xact_lock(hashtext('roadworks-snapshot-storage'))")
+            cursor.execute("SELECT id FROM roadwork_snapshots WHERE source_sha256 = %s", (fingerprint,))
+            existing = cursor.fetchone()
+            if existing:
+                snapshot_id = existing[0]
+                cursor.execute("SELECT 1 FROM roadwork_records WHERE snapshot_id = %s LIMIT 1", (snapshot_id,))
+                if cursor.fetchone():
+                    updated = execute_values(cursor, """
+                        UPDATE roadwork_records AS r SET details = v.details
+                        FROM (VALUES %s) AS v(snapshot_id, situation_id, record_id, details)
+                        WHERE r.snapshot_id = v.snapshot_id AND r.situation_id = v.situation_id AND r.record_id = v.record_id
+                        RETURNING r.record_id
+                    """, [(snapshot_id, situation, record, Json(data["details"]))
+                          for (situation, record), data in records.items()],
+                        template="(%s,%s,%s,%s::jsonb)", page_size=500, fetch=True)
+                    if len(updated) != len(records):
+                        raise ValueError("Existing snapshot records do not match the source XML")
+                    log.info("The existing legacy snapshot's record details were refreshed")
+                else:
+                    log.info("The snapshot has already been imported")
+                return False
+            cursor.execute("""
+                SELECT source_published_at FROM roadwork_snapshots
+                ORDER BY imported_at DESC, id DESC LIMIT 1
+            """)
+            latest = cursor.fetchone()
+            if latest and published_at < latest[0]:
+                raise ValueError("Refusing to replace the latest roadwork snapshot with an older publication")
             cursor.execute("""
                 INSERT INTO roadwork_snapshots
                     (source_name, source_published_at, source_sha256, source_xml_gzip)
                 VALUES (%s, %s, %s, %s)
-                ON CONFLICT (source_sha256) DO NOTHING RETURNING id
+                RETURNING id
             """, (source_name, publication_time, fingerprint, compressed_xml))
-            result = cursor.fetchone()
-            if result is None:
-                cursor.execute("SELECT id FROM roadwork_snapshots WHERE source_sha256 = %s", (fingerprint,))
-                snapshot_id = cursor.fetchone()[0]
-                updated = execute_values(cursor, """
-                    UPDATE roadwork_records AS r SET details = v.details
-                    FROM (VALUES %s) AS v(snapshot_id, situation_id, record_id, details)
-                    WHERE r.snapshot_id = v.snapshot_id AND r.situation_id = v.situation_id AND r.record_id = v.record_id
-                    RETURNING r.record_id
-                """, [(snapshot_id, situation, record, Json(data["details"]))
-                      for (situation, record), data in records.items()],
-                    template="(%s,%s,%s,%s::jsonb)", page_size=500, fetch=True)
-                if len(updated) != len(records):
-                    raise ValueError("Existing snapshot records do not match the source XML")
-                log.info("The XML and GeoJSON have already been imported; refreshed %d records", len(updated))
-                return False
-            snapshot_id = result[0]
+            snapshot_id = cursor.fetchone()[0]
+            inserted = execute_values(
+                cursor, """
+                    INSERT INTO roadwork_record_versions
+                        (content_sha256, situation_id, record_id, validity, details) VALUES %s
+                    ON CONFLICT (content_sha256) DO NOTHING
+                    RETURNING id, content_sha256
+                """,
+                [(digest, situation, record, Json(data["validity"]), Json(data["details"]))
+                 for digest, situation, record, data, _ in versions],
+                template="(%s,%s,%s,%s::jsonb,%s::jsonb)", page_size=500, fetch=True,
+            )
+            new_ids = {digest: version_id for version_id, digest in inserted}
+            cursor.execute(
+                "SELECT id, content_sha256 FROM roadwork_record_versions WHERE content_sha256 = ANY(%s)",
+                ([digest for digest, _, _, _, _ in versions],),
+            )
+            version_ids = {digest: version_id for version_id, digest in cursor.fetchall()}
+            if len(version_ids) != len(versions):
+                raise ValueError("Unable to resolve all roadwork record versions")
             execute_values(
-                cursor,
-                "INSERT INTO roadwork_records (snapshot_id, situation_id, record_id, validity, details) VALUES %s",
-                [(snapshot_id, situation, record, Json(data["validity"]), Json(data["details"]))
-                 for (situation, record), data in records.items()],
+                cursor, "INSERT INTO roadwork_snapshot_versions (snapshot_id, record_version_id) VALUES %s",
+                [(snapshot_id, version_ids[digest]) for digest, _, _, _, _ in versions],
                 page_size=500,
             )
             batch = []
             count = 0
-            for feature in collection["features"]:
-                key, properties, geometry = validate_feature(feature, records, check_validity=xml_path is None)
-                batch.append((snapshot_id, *key, Json(properties), json.dumps(geometry, allow_nan=False)))
-                if len(batch) == 500:
-                    _insert_features(cursor, batch)
-                    count += len(batch)
-                    batch.clear()
+            for digest, _, _, _, features in versions:
+                if digest not in new_ids:
+                    continue
+                for properties, geometry in features:
+                    batch.append((new_ids[digest], Json(properties), json.dumps(geometry, allow_nan=False)))
+                    if len(batch) == 500:
+                        _insert_features(cursor, batch)
+                        count += len(batch)
+                        batch.clear()
             if batch:
                 _insert_features(cursor, batch)
                 count += len(batch)
-            log.info("Imported %d source records and %d roadwork line features", len(records), count)
+            log.info("Imported %d source records (%d new versions) and %d new roadwork line features",
+                     len(records), len(new_ids), count)
     return True
 
 
 def _insert_features(cursor, batch):
     execute_values(cursor, """
-        INSERT INTO roadwork_features (snapshot_id, situation_id, record_id, properties, geom)
-        SELECT v.snapshot_id, v.situation_id, v.record_id, v.properties,
+        INSERT INTO roadwork_feature_versions (record_version_id, properties, geom)
+        SELECT v.record_version_id, v.properties,
                ST_SetSRID(ST_GeomFromGeoJSON(v.geometry), 4326)
-        FROM (VALUES %s) AS v(snapshot_id, situation_id, record_id, properties, geometry)
-    """, batch, template="(%s,%s,%s,%s::jsonb,%s::text)")
+        FROM (VALUES %s) AS v(record_version_id, properties, geometry)
+    """, batch, template="(%s,%s::jsonb,%s::text)")
 
 
 def main():

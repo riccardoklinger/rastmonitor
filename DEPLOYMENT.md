@@ -46,6 +46,7 @@ Fill in all values:
 | `POSTGRES_PASSWORD` | Strong password |
 | `STATIC_ENDPOINT` | Mobilithek static REST URL (from `.env.example`) |
 | `DYNAMIC_ENDPOINT` | Mobilithek dynamic REST URL (from `.env.example`) |
+| `ROADWORKS_ENDPOINT` | Optional URL for a full roadwork subscription; leave empty to disable automatic fetching |
 | `CERT_P12` | **Absolute path** to your `.p12` file on the server |
 | `P12_PASSWORD` | Password for the `.p12` file |
 | `MARTIN_URL` | Leave as `http://martin:3000` (internal Docker network) |
@@ -70,32 +71,69 @@ CERT_P12=/home/user/certs/certificate.p12
 
 ---
 
-### Roadworks (work in progress)
+### Roadworks
 
 The BISSTRA reference network refresh is scheduled daily at 04:30 container time in the
 ingestion container and saved in the `bisstra_data` volume. Downloads are
 validated before replacing the previous GeoPackage; failures are logged in
 `/var/log/cron.log`. The network data is supplied by BASt under CC BY 4.0.
 
-The branch includes a manual import of a matching DATEX II XML and reconstructed
-GeoJSON, or an enriched GeoJSON created from that pair, the `roadworks_current`
-OGC collection, and an optional map layer.
+Set `ROADWORKS_ENDPOINT` in `.env` to the Mobilithek URL for a **complete**
+roadwork SituationPublication. The existing `.p12` certificate and password are
+used. An empty value disables the job. At 00:30 and 12:30 container time, the
+job fetches the publication, reconstructs candidate lines using the latest
+validated BISSTRA file, creates an enriched temporary GeoJSON and imports it.
+The times are container time, not necessarily German local time. Publication
+times and access rules are determined by the provider.
+
+Each successful publication is a snapshot. Unchanged record/geometry versions
+are reused between snapshots, while additions, modifications and removals are
+represented by the snapshot's record-version links. Existing snapshots from the
+older importer remain usable. This is a delta in database storage, not a claim
+that the upstream service supplies delta messages. Older publications are
+rejected; failed downloads, reconstruction or imports leave the last snapshot
+in place. Unresolved location counts and the first ten examples are logged;
+records without a reconstructed geometry cannot appear on the map.
+
+The `roadworks_current` OGC collection and optional map layer expose the results.
 The source XML is retained compressed for 90 days; pruning retains the latest
 snapshot even if it is older, so failed updates do not erase the last feed.
-The API selects currently valid records at request time and marks sources older
-than 24 hours as stale. The map refreshes every five minutes. Lines represent
+The public OGC collection selects currently valid records at request time and
+marks sources older than 24 hours as stale. In historical map modes, the web
+API instead filters the latest publication by its overall start and end: at
+the selected instant for 72h, or overlapping the selected German calendar day
+for 90 days. Records without a start are omitted; a missing end is open-ended.
+This estimate does not evaluate intermittent schedules and is not a historical
+snapshot: removed or changed reports may be missing, and actual work is not
+confirmed. The map refreshes every five minutes. Lines represent
 unverified carriageway candidates (or a centreline fallback), not confirmed
 affected carriageways. Coordinates are rounded to six decimal places on import;
 the original XML and GeoJSON files are not changed. Rounding does not change
 PostGIS's double-precision storage format.
 
-On an existing database, apply the migration before starting the updated API,
-web and ingestion images:
+On an existing database, back it up and build the images, then apply the
+idempotent roadworks migration **before** starting the updated API, web and
+ingestion images:
 
 ```bash
-docker compose exec -T db sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < db/migrate_add_roadworks.sql
-docker compose up -d --build --no-deps ingestion pygeoapi web
+docker compose build ingestion pygeoapi web
+docker compose exec -T db sh -c 'psql -1 -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < db/migrate_add_roadworks.sql
+docker compose up -d --no-deps ingestion pygeoapi web
 ```
+
+For the first run, initialize the reference network and then fetch the
+subscription rather than waiting for the scheduled jobs:
+
+```bash
+docker compose exec ingestion python3 /app/refresh_bisstra.py
+docker compose exec ingestion python3 /app/fetch_roadworks.py
+```
+
+Monitor `/var/log/cron.log` and the publication date shown in the map. A stale
+source remains visible with a warning. A new BISSTRA download alone does not
+rebuild existing geometries; the next subscription job uses the new network.
+The reconstruction assumes the reference model supported by the sample and
+does not establish which carriageway is affected.
 
 To prepare a standalone import file, provide the matching XML and reconstructed
 GeoJSON and an existing writable output directory. The output must not already
@@ -135,11 +173,10 @@ docker compose run --rm --no-deps \
   --xml /input/sample.xml --geojson /input/sample.geojson
 ```
 
-The database service must already be running. Reimporting the same pair refreshes
-the public descriptions and restriction details without creating a new snapshot
-or changing its geometries. Do this after applying the migration to populate
-those details for an existing import. An invalid or mismatched feature aborts
-the transaction and preserves the previous snapshot. Records without a
+The database service must already be running. Reimporting the same pair is
+idempotent; for older snapshots it also refreshes public descriptions and
+restriction details. An invalid or mismatched feature aborts the transaction
+and preserves the previous snapshot. Records without a
 reconstructed geometry cannot appear on the map. Clicking a roadwork line opens
 its details; overlapping records can be browsed in the popup. Public descriptions
 remain in their source language and can be expanded from the collapsed report
@@ -148,12 +185,6 @@ and the count alone does not identify which lane is affected. The main speed
 limit can vary within the roadworks. The displayed dates represent the overall
 validity interval, not necessarily continuous work. Fresh
 databases initialize the roadworks schema automatically.
-
-Automatic roadwork fetching and regeneration from the refreshed BISSTRA network
-are **not implemented**: the subscription endpoint, authentication and
-snapshot/delta semantics have not yet been provided. The daily BISSTRA job only
-refreshes the reference file; it does not refresh roadwork geometries. This
-branch remains a work in progress and has not been deployed.
 
 ### Filter-link statistics
 
@@ -370,9 +401,11 @@ The Dockerfile installs these cron jobs automatically:
 | Time | Script | Purpose |
 |---|---|---|
 | `*/15 * * * *` | `fetch_dynamic.py` | Live occupancy, every 15 min |
+| `30 0,12 * * *` | `fetch_roadworks.py` | Fetch and import complete roadwork publications when configured |
 | `0 3 * * *` | `fetch_static.py` then `refresh_ogcapi_daily.py` | Refresh static sites, then the historical OGC snapshot |
 | `0 2 * * *` | `aggregate_daily.py` then `refresh_ogcapi_daily.py` | Compute daily stats, then refresh the historical OGC snapshot |
-| `30 2 * * *` | `prune_raw.py` | Delete raw >72h, daily >6 months |
+| `30 2 * * *` | `prune_raw.py` | Delete old parking data and roadwork snapshots >90 days |
+| `30 4 * * *` | `refresh_bisstra.py` | Refresh the BISSTRA reference network |
 
 Times use the ingestion container's timezone. Each snapshot refresh starts only
 after its preceding script exits successfully, not at a fixed delay. If an

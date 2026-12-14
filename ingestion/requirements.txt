@@ -2,3 +2,5 @@ psycopg2-binary
 requests
 requests-pkcs12
 lxml
+pyproj
+shapely>=2.1,<3

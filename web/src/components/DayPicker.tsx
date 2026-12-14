@@ -2,20 +2,11 @@
 
 import { useState, useCallback, useEffect, useRef } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
+import { calendarDaysAgo, offsetCalendarDate } from '@/lib/calendar-day'
 
 const MAX_DAYS = 90
 
 export type DailyMetric = 'max' | 'mean' | 'median' | 'min'
-
-function toDateString(d: Date): string {
-  return d.toISOString().slice(0, 10)
-}
-
-function offsetDate(daysAgo: number): Date {
-  const d = new Date()
-  d.setDate(d.getDate() - daysAgo)
-  return d
-}
 
 interface DayPickerProps {
   onChange: (date: string, metric: DailyMetric) => void
@@ -29,9 +20,9 @@ export default function DayPicker({ onChange }: DayPickerProps) {
   const [playing, setPlaying] = useState(false)
   const intervalRef           = useRef<ReturnType<typeof setInterval> | null>(null)
 
-  const selectedDate = toDateString(offsetDate(daysAgo))
-  const minDate      = toDateString(offsetDate(MAX_DAYS))
-  const maxDate      = toDateString(offsetDate(1))
+  const selectedDate = offsetCalendarDate(daysAgo)
+  const minDate      = offsetCalendarDate(MAX_DAYS)
+  const maxDate      = offsetCalendarDate(1)
 
   useEffect(() => {
     onChange(selectedDate, metric)
@@ -54,9 +45,8 @@ export default function DayPicker({ onChange }: DayPickerProps) {
 
   const handleDateInput = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
     setPlaying(false)
-    const d     = new Date(e.target.value)
-    const today = new Date()
-    const diff  = Math.round((today.getTime() - d.getTime()) / 86400000)
+    const diff = calendarDaysAgo(e.target.value)
+    if (!Number.isFinite(diff)) return
     setDaysAgo(Math.max(1, Math.min(MAX_DAYS, diff)))
   }, [])
 

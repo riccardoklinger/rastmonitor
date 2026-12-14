@@ -226,7 +226,7 @@ export default function Home() {
     <main className="relative w-screen h-screen overflow-hidden">
       {/* Map fills everything except the bottom control bar */}
       <div className="absolute inset-0 bottom-14">
-        <Map ref={mapRef} onSiteSelect={setSelectedSite} onSiteClick={handleSiteOpen} dataUrl={dataUrl} metricLabel={metricLabel} highlightSiteId={highlightSiteId} operatorFilter={operatorFilter} roadFilter={roadFilter} stateFilter={stateFilter} availableFilter={availableFilter} />
+        <Map ref={mapRef} onSiteSelect={setSelectedSite} onSiteClick={handleSiteOpen} dataUrl={dataUrl} roadworkDate={mode === 'dailymax' ? dailyDate : ''} roadworkTime={mode === 'history' ? snapshotTime?.toISOString() : undefined} metricLabel={metricLabel} highlightSiteId={highlightSiteId} operatorFilter={operatorFilter} roadFilter={roadFilter} stateFilter={stateFilter} availableFilter={availableFilter} />
       </div>
 
       {selectedSite && (

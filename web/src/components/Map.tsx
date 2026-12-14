@@ -85,6 +85,8 @@ interface MapProps {
   onSiteSelect: (site: SiteProperties) => void
   onSiteClick?: (site: SiteProperties) => void
   dataUrl?: string
+  roadworkDate?: string
+  roadworkTime?: string
   metricLabel?: string
   highlightSiteId?: string
   operatorFilter?: string
@@ -329,6 +331,7 @@ function showRoadworkPopup(
       previous.className = 'flex h-11 w-11 shrink-0 items-center justify-center rounded text-2xl leading-none text-blue-700 hover:bg-blue-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 disabled:text-gray-400 disabled:hover:bg-transparent'
       previous.textContent = '‹'
       previous.setAttribute('aria-label', labels.previous)
+      previous.title = labels.previous
       previous.disabled = index === 0
       previous.onclick = () => { index--; render('previous') }
       const count = document.createElement('span')
@@ -338,6 +341,7 @@ function showRoadworkPopup(
       next.className = 'flex h-11 w-11 shrink-0 items-center justify-center rounded text-2xl leading-none text-blue-700 hover:bg-blue-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 disabled:text-gray-400 disabled:hover:bg-transparent'
       next.textContent = '›'
       next.setAttribute('aria-label', labels.next)
+      next.title = labels.next
       next.disabled = index === records.length - 1
       next.onclick = () => { index++; render('next') }
       navigation.append(previous, count, next)
@@ -347,10 +351,17 @@ function showRoadworkPopup(
   }
   render()
 
-  return new maplibregl.Popup({ closeButton: true, maxWidth: '300px', offset: 8, className: 'roadwork-map-popup' })
+  return addPopupCloseTitle(new maplibregl.Popup({ closeButton: true, maxWidth: '300px', offset: 8, className: 'roadwork-map-popup' })
     .setLngLat(lngLat)
     .setDOMContent(container)
-    .addTo(map)
+    .addTo(map))
+}
+
+function addPopupCloseTitle(popup: maplibregl.Popup): maplibregl.Popup {
+  const close = popup.getElement().querySelector<HTMLButtonElement>('.maplibregl-popup-close-button')
+  const label = close?.getAttribute('aria-label')
+  if (close && label) close.title = label
+  return popup
 }
 
 function buildPopupHtml(
@@ -411,10 +422,10 @@ function showSitePopup(
   labels: PopupLabels,
   locale: string,
 ) {
-  return new maplibregl.Popup({ closeButton: true, maxWidth: '260px', offset: 12, className: 'site-map-popup' })
+  return addPopupCloseTitle(new maplibregl.Popup({ closeButton: true, maxWidth: '260px', offset: 12, className: 'site-map-popup' })
     .setLngLat(lngLat)
     .setHTML(buildPopupHtml(site, metricLabel, labels, locale))
-    .addTo(map)
+    .addTo(map))
 }
 
 function getDirectionsProvider(): MapProvider {
@@ -483,15 +494,24 @@ function showReachabilityPopup(
     .setDOMContent(container)
   popup.on('close', () => root.unmount())
   popup.addTo(map)
-  return popup
+  return addPopupCloseTitle(popup)
 }
 
 const Map = forwardRef<MapHandle, MapProps>(function Map(
-  { onSiteSelect, onSiteClick, dataUrl = '/api/sites', metricLabel: metricLabelProp, highlightSiteId = '', operatorFilter = '', roadFilter = '', stateFilter = '', availableFilter = false },
+  { onSiteSelect, onSiteClick, dataUrl = '/api/sites', roadworkDate, roadworkTime, metricLabel: metricLabelProp, highlightSiteId = '', operatorFilter = '', roadFilter = '', stateFilter = '', availableFilter = false },
   ref
 ) {
   const locale = useLocale()
   const t = useTranslations('map')
+  const mapControlLocaleRef = useRef({
+    'NavigationControl.ZoomIn': t('zoomIn'),
+    'NavigationControl.ZoomOut': t('zoomOut'),
+    'NavigationControl.ResetBearing': t('resetBearing'),
+    'GeolocateControl.FindMyLocation': t('findLocation'),
+    'GeolocateControl.LocationNotAvailable': t('locationUnavailable'),
+    'AttributionControl.ToggleAttribution': t('toggleAttribution'),
+    'Popup.Close': t('closePopup'),
+  })
   const metricLabel = metricLabelProp ?? t('occupancy')
   const containerRef    = useRef<HTMLDivElement>(null)
   const mapRef          = useRef<maplibregl.Map | null>(null)
@@ -883,6 +903,7 @@ const Map = forwardRef<MapHandle, MapProps>(function Map(
       center: [10.4515, 51.1657], // Germany centre
       zoom: 6,
       attributionControl: false,
+      locale: mapControlLocaleRef.current,
     })
 
     map.addControl(new maplibregl.NavigationControl(), 'top-right')
@@ -1112,7 +1133,7 @@ const Map = forwardRef<MapHandle, MapProps>(function Map(
 
   useEffect(() => {
     roadworksEnabledRef.current = roadworksEnabled
-    if (!roadworksEnabled) roadworkPopupRef.current?.remove()
+    roadworkPopupRef.current?.remove()
     const map = mapRef.current
     if (map?.getLayer('roadworks-lines')) {
       map.setLayoutProperty('roadworks-lines', 'visibility', roadworksEnabled ? 'visible' : 'none')
@@ -1121,6 +1142,12 @@ const Map = forwardRef<MapHandle, MapProps>(function Map(
 
     let active = true
     let controller: AbortController | null = null
+    const empty: GeoJSON.FeatureCollection<GeoJSON.LineString> = { type: 'FeatureCollection', features: [] }
+    roadworksDataRef.current = empty
+    const source = map?.getSource('roadworks') as maplibregl.GeoJSONSource | undefined
+    source?.setData(empty)
+    setRoadworksPublished(null)
+    setRoadworksError(false)
     const refresh = async () => {
       controller?.abort()
       controller = new AbortController()
@@ -1130,7 +1157,10 @@ const Map = forwardRef<MapHandle, MapProps>(function Map(
         const features: RoadworkFeature[] = []
         let count = 0
         do {
-          const response = await fetch(`/api/roadworks?offset=${features.length}`, { signal, cache: 'no-store' })
+          const params = new URLSearchParams({ offset: String(features.length) })
+          if (roadworkDate) params.set('date', roadworkDate)
+          else if (roadworkTime) params.set('at', roadworkTime)
+          const response = await fetch(`/api/roadworks?${params}`, { signal, cache: 'no-store' })
           if (!response.ok) throw new Error(`Roadworks request failed (${response.status})`)
           const page: unknown = await response.json()
           if (!isRoadworkPage(page)) throw new Error('Invalid roadworks response')
@@ -1152,14 +1182,15 @@ const Map = forwardRef<MapHandle, MapProps>(function Map(
         if (active && !signal.aborted) setRoadworksLoading(false)
       }
     }
-    void refresh()
+    const timeout = setTimeout(() => { void refresh() }, 200)
     const interval = setInterval(() => { void refresh() }, 5 * 60 * 1000)
     return () => {
       active = false
       controller?.abort()
+      clearTimeout(timeout)
       clearInterval(interval)
     }
-  }, [roadworksEnabled])
+  }, [roadworksEnabled, roadworkDate, roadworkTime])
 
   useEffect(() => {
     let stored: string | null = null
@@ -1211,6 +1242,7 @@ const Map = forwardRef<MapHandle, MapProps>(function Map(
         <div role="status" className="absolute top-[244px] right-[49px] z-20 w-64 max-w-[calc(100vw-59px)] rounded bg-white/95 p-3 text-xs text-gray-700 shadow">
           <strong>{t('roadworks')}</strong>
           <p className="mt-1">{t('roadworksCandidates')}</p>
+          {(roadworkDate || roadworkTime) && <p className="mt-1 font-semibold text-amber-800">{t('roadworksHistoricalEstimate')}</p>}
           {roadworksPublished
             ? <p className="mt-1">{t('roadworksPublished', { date: formatTs(roadworksPublished, locale) })}</p>
             : <p className="mt-1">{t('roadworksNoDate')}</p>}
